@@ -262,6 +262,64 @@ canvas.main{flex:1;min-height:0;min-width:0;width:100%;display:block;touch-actio
 @media(max-width:720px){.asset-import{padding:10px}.asset-import-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.asset-import-body{grid-template-columns:minmax(0,1fr)}.asset-import-list{height:23vh}.asset-import-preview canvas{max-height:24vh}}
 
 .zip-scene-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px}.zip-scene-card{display:flex;flex-direction:column;gap:7px;padding:11px;border:1px solid #334d60;border-radius:10px}.zip-scene-card h3,.zip-scene-card p{margin:0}.zip-scene-card img{width:100%;aspect-ratio:16/9;object-fit:contain;background:#17222b;border-radius:5px}.zip-scene-card button{align-self:flex-start;margin-top:auto}.zip-pack-choices{max-height:240px;overflow:auto}.zip-pack-choices>div:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:9px;padding:6px;border-bottom:1px solid #334d60}.zip-pack-choices small{display:block;color:#a8bac7}.zip-pack-choices span{overflow-wrap:anywhere}.zip-pack-choices label{white-space:nowrap}
+
+/* Desktop floor-plan editor: side tool rails and a canvas that owns the full remaining height. */
+@media(min-width:901px){
+ .outline-workspace[data-page=plan] .outline-plan-page{display:flex;flex:1;min-height:0}
+ .outline-workspace[data-page=plan] .outline-layout{
+  display:grid;grid-template-columns:66px minmax(0,1fr) clamp(230px,18vw,340px);
+  gap:8px;flex:1;min-height:0;margin:0;align-items:stretch
+ }
+ .outline-tool-rail{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:7px;min-width:0;min-height:0;overflow:auto}
+ .outline-tool-rail[hidden]{display:none}
+ .outline-tools{display:flex;flex-direction:column;flex:none;gap:4px;margin:0;overflow:visible}
+ .outline-tool{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  width:60px;min-height:50px;padding:4px 2px;white-space:normal;line-height:1.05}
+ .outline-tool kbd{font:700 12px system-ui;color:#ffd27a;background:#17232d;border:1px solid #496276;
+  border-radius:4px;padding:2px 5px}
+ .outline-tool span{font-size:10px;text-align:center}
+ .outline-setup{display:flex;flex-direction:column;align-items:stretch;gap:5px;margin:0;padding:6px;
+  border:1px solid #405465;border-radius:8px;background:#17232d}
+ .outline-setup label{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:11px;line-height:1.15}
+ .outline-setup select{width:100%;max-width:100%;box-sizing:border-box;padding:4px;font-size:11px}
+ .outline-setup .b{width:100%;padding:5px 2px;font-size:10px;white-space:normal}
+ .outline-layout>.outline-drawing-area{grid-column:2;grid-row:1;position:relative;min-width:0;min-height:0;display:block}
+ .outline-layout>.outline-library{grid-column:3;grid-row:1;min-height:0;height:100%;box-sizing:border-box;padding:7px}
+ .outline-canvas-wrap{position:absolute!important;inset:0;width:auto;height:auto;min-height:0;flex:none}
+ .outline-canvas-wrap canvas{position:absolute;inset:0;width:100%!important;height:100%!important;box-sizing:border-box}
+ .outline-canvas-wrap>p.outline-grid-note{position:absolute;left:8px;bottom:30px;z-index:5;max-width:min(720px,80%);
+  margin:0;padding:5px 8px;border-radius:6px;background:#101820dc;pointer-events:none}
+ .outline-canvas-wrap>p.hint:not(.outline-grid-note){position:absolute;left:8px;bottom:5px;z-index:5;margin:0;
+  padding:4px 7px;border-radius:5px;background:#101820c9;pointer-events:none;font-size:11px}
+ .outline-workspace-header{min-height:34px;align-items:center;gap:6px;margin-bottom:6px}
+ .outline-workspace-header h2{font-size:1rem}
+ .outline-workspace-header .outline-actions{display:flex;flex:none;gap:5px;flex-wrap:nowrap;overflow:auto;order:initial;
+  margin:0;padding:0}
+ .outline-workspace-header .outline-actions .b{padding:6px 8px;white-space:nowrap;font-size:12px}
+ .outline-control-drawer{margin:0 0 6px;border:1px solid #435667;border-radius:7px;background:#17232d}
+ .outline-control-drawer>summary{padding:8px 9px;color:#dce8f0;cursor:pointer;font-weight:700;font-size:12px}
+ .outline-control-drawer[open]{padding-bottom:7px}
+ .outline-control-drawer[open]>.outline-grid-size,
+ .outline-control-drawer[open]>.outline-view-tools,
+ .outline-control-drawer[open]>.outline-link-panel{margin:4px 6px}
+ .outline-control-drawer .outline-grid-size{display:flex;flex-wrap:wrap;gap:5px;padding:6px}
+ .outline-control-drawer .outline-grid-size label{font-size:11px}
+ .outline-control-drawer .outline-num{width:58px}
+ .outline-control-drawer .outline-link-panel{padding:6px;background:transparent;border:0}
+ .outline-control-drawer .surface-controls>.row{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+ .outline-library>.outline-control-drawer{flex:none}
+ .outline-library>.outline-control-drawer:first-child{margin-top:0}
+ .outline-library .outline-patterns,.outline-library .outline-levels{max-height:none}
+ .outline-workspace>.outline-action-status{position:fixed;left:76px;bottom:8px;z-index:220;max-width:min(70vw,720px);
+  margin:0;padding:5px 9px;background:#101820e8;border-radius:6px;pointer-events:none}
+ .outline-workspace>.outline-action-status:empty{display:none}
+}
+@media(max-width:900px){
+ .outline-workspace-header{flex-wrap:wrap}
+ .outline-workspace-header .outline-actions{display:flex;flex-wrap:wrap;gap:4px}
+ .outline-tool-rail{display:contents}
+ .outline-tool kbd{margin-right:4px}
+}
 </style></head><body><div id="app">
 <div id="bar"><h1>Xưởng Kiến Trúc Game</h1><button id="assemble2dbtn" class="tabbtn" data-v="2d" type="button">Ráp Cảnh 2D</button><button class="tabbtn" data-v="3d">🧱 3D</button><button id="outlinebtn" class="tabbtn">Đường bao</button><button id="zipscenebtn" class="tabbtn">Cảnh ZIP</button><button id="studiobtn" class="tabbtn">Dự án game</button><button id="playbtn" class="tabbtn" style="background:#2e8b57;color:#fff">🎮 Chơi</button><button id="chkbtn" class="tabbtn" style="background:#3a6ea5;color:#fff">✅ Kiểm</button><button id="helpbtn" class="tabbtn" title="Phím tắt F1">Phím tắt</button><button id="relbtn" class="tabbtn" style="background:#b8742a;color:#fff">🚀 Xuất</button></div>
 <section id="xuong-startup" aria-label="Trạng thái khởi động">
