@@ -8,7 +8,8 @@ export const surfaceTypes=[
  ['main','Đường lớn','#aaa193'],['branch','Đường nhánh','#a59376'],['lane','Đường nhỏ','#ac9870'],['trail','Đường mòn','#a18859'],
  ['sea','Biển','#286780'],['river','Sông','#337d95'],['canal','Kênh / rạch','#448b9a'],
  ['stream','Suối','#5a9ca3'],['lake','Hồ','#367e91'],['pond','Ao','#537f85'],['bridge','Cầu','#927154'],
- ['lot','Nền công trình','#94877a']
+ ['lot','Nền công trình','#94877a'],['hill','Đồi','#89956d'],
+ ['dungeon','Hầm','#757e81'],['palace','Địa cung','#85858a'],['creek','Rạch','#5b93a0']
 ];
 export const surfaceKinds=Object.fromEntries(surfaceTypes.map(([id],i)=>[id,i]));
 const K=surfaceKinds;
@@ -20,7 +21,7 @@ export const surfaceProfiles={
  temple:{name:'Tông môn trên núi',waters:['stream','lake'],settle:true},
  coast:{name:'Vùng ven biển',waters:['sea','river'],settle:true}
 };
-export const surfaceWater=['sea','river','canal','stream','lake','pond'];
+export const surfaceWater=['sea','river','canal','stream','lake','pond','creek'];
 export const diamondOutline=(w,h)=>[[[0,0],[w,0],[w,h],[0,h]]];
 export function newSurface(profile='plain'){
  const {waters,settle,blank}=surfaceProfiles[profile];
@@ -34,7 +35,7 @@ export function surfaceHash(x,y,z){
  n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;
 }
 const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
-const isWet=id=>id>=K.sea&&id<=K.pond;
+const isWet=id=>id>=K.sea&&id<=K.pond||id===K.creek;
 
 // Each cell retains the base ground, a water layer, and a circulation layer until assembly.
 export function planSurface(w,h,spec,style={}){
