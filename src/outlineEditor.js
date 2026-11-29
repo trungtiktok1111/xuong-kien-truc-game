@@ -401,7 +401,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    c.restore();
   }
   const op=operation.selectedOptions[0].textContent;
-  status.textContent=surface?(surfaceLevelById.get(surface.layout)?.name||'Mặt đất')+' · Nước và vách đá chặn đi. Đường qua sông, kênh, suối, hồ hoặc ao được ráp cầu.':placement?(placement.name+' · '+angleValue()+'° · '+
+  status.textContent=surface?(surfaceLevelById.get(surface.layout)?.name||'Mặt đất')+' · Chọn loại vùng, kéo trên lưới để tô. Ảnh đã gắn sẽ phủ hết vùng cùng loại.':placement?(placement.name+' · '+angleValue()+'° · '+
    (preview.length?'Bấm để đặt. Q/E xoay 15°. Esc để thoát.':'Hình vượt lưới. Hãy chọn cỡ khác, đổi góc hoặc mở rộng lưới.')) :
    mode==='scan'?(is3D?'Quét phần mặt bằng để sao chép.':'Quét để lấy đường bao và các lớp ô hình, rồi bấm Sao chép hoặc Ctrl+C.'):
    mode==='gate'?'Bấm cạnh thẳng đủ dài để lắp cổng. Chọn màn đích nếu muốn nối cảnh.':
@@ -1085,6 +1085,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  function loadOutdoorLevel(level){
   if(commitBusy)return;
   record();pieces=[];pickedPiece=null;propEdits=[];surface={...surfaceFromLevel(level),finish:false};armedSurfacePiece=null;previewAt=null;
+  surfaceBrush.value=level.terrain||'plain';
   W=level.w;H=level.h;loops=diamondOutline(W,H);stamps=[];gates=[];origin=[0,0];levelDraft=null;
   front.value=0;rear.value=0;collision.checked=true;picked=-1;
   resetGridView();select('select');
@@ -1116,7 +1117,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   return {tiles,filter,cards};
  }
  const outdoor=surfaceCatalog(dock?[]:surfaceLevels,loadOutdoorLevel,surfaceFromLevel);
- const outdoorPieces=surfaceCatalog(dock?[]:surfacePieces,item=>{armedSurfacePiece=item;draw();},item=>{
+ const outdoorPieces=surfaceCatalog(dock?[]:surfacePieces,item=>{armedSurfacePiece=item;surfaceBrush.value=item.terrain||'plain';draw();},item=>{
   const bounds=[0,0,46,29];
   const underlay=item.id==='bridge'?[{kind:'river',bounds:[15,0,31,29]}]:[];
   return {...newSurface('blank'),patches:[...underlay,{piece:item.id,bounds}]};
@@ -1724,6 +1725,15 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   el('div',{class:'outline-stage-controls'},...layerControls.map(row=>row.element)));
  const surfaceBrush=el('select',{'aria-label':'Loại vùng cần ráp'},...surfaceTypes
   .map(([key,label])=>el('option',{value:key},label)));
+ const terrainImage=el('input',{type:'file',accept:'image/png,image/jpeg,image/webp','aria-label':'Ảnh nền cho loại vùng đang chọn'});
+ terrainImage.onchange=async()=>{
+  const file=terrainImage.files?.[0];if(!file||!surface)return;
+  if(file.size>1024*1024){toast('Ảnh nền vượt 1 MB. Hãy dùng ảnh tile nhỏ để bản đồ lưu và xuất ổn định.');terrainImage.value='';return;}
+  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file);});
+  const kind=surfaceBrush.value;
+  changeSurface({textureByKind:{...surface.textureByKind,[kind]:data}});
+  terrainImage.value='';toast('Đã trải ảnh '+file.name+' lên toàn bộ vùng '+surfaceTypes.find(([id])=>id===kind)?.[1]+'.');
+ };
  function changeSurface(change){if(!surface)return;record();surface={...surface,...change};draw();}
  function activateSurfaceMaterials(){if(surface?.finish===false)changeSurface({finish:true});}
  const surfaceMode=B('Phủ kín hình thoi',()=>{
@@ -1767,11 +1777,12 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   el('div',{class:'row'},surfaceSketch,surfaceFinish,B('Nền trống',()=>{
    record();pieces=[];pickedPiece=null;surface={...newSurface('blank'),finish:false};armedSurfacePiece=null;draw();
   })),
-  el('div',{class:'row'},...surfaceFlags.map(([,input,label])=>el('label',{},input,' '+label))),
-  el('div',{class:'row'},...surfaceWaters.map(([,input,label])=>el('label',{},input,' '+label))),
-  el('div',{class:'row'},el('label',{},'Ráp vùng ',surfaceBrush),B('Dùng cọ vùng',()=>{armedSurfacePiece=null;draw();}),B('Bỏ vùng cuối',()=>{
+  el('div',{class:'row'},el('label',{},'Loại vùng ',surfaceBrush),B('Tô vùng bằng tay',()=>{armedSurfacePiece=null;draw();}),B('Bỏ vùng cuối',()=>{
    if(surface.patches.length)changeSurface({patches:surface.patches.slice(0,-1)});
-  }),surfaceInfo));
+  }),surfaceInfo),
+  el('div',{class:'row'},el('label',{},'Ảnh nền cho loại vùng ',terrainImage),B('Bỏ ảnh loại vùng',()=>{
+   if(!surface)return;const textures={...surface.textureByKind};delete textures[surfaceBrush.value];changeSurface({textureByKind:textures});
+  })),el('p',{class:'hint'},'Gắn ảnh để trải tự động trên mọi ô cùng loại. Chọn Tô vùng bằng tay rồi kéo trên lưới để quyết định nơi trải.'));
  const surfacePanel=is3D?null:el('section',{class:'outline-link-panel','aria-label':'Mặt đất'},
   el('div',{class:'row'},el('strong',{},'Mặt đất'),surfaceMode),surfaceControls);
  function createDraft(){
