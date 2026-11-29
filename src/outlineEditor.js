@@ -289,15 +289,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   if(surface){
    if(!drawnSurface||drawnSurface.spec!==surface||drawnSurface.w!==W||drawnSurface.h!==H)
     drawnSurface={spec:surface,w:W,h:H,plan:planSurface(W,H,surface)};
-   const {start,goal}=drawnSurface.plan;
    drawSurfaceTerrain(c,W,H,surface,(x,y)=>[xp(x),yp(y)],{sketch:true});
-   if(surface.layout){
-    for(const [[x,y],label,color] of [[start,'A','#b0f2bc'],[goal,'B','#ffcc7b']]){
-     const a=xp(x+.5),b=yp(y+.5);
-     c.beginPath();c.arc(a,b,8,0,Math.PI*2);c.fillStyle=color;c.fill();
-     c.fillStyle='#17242c';c.font='bold 10px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(label,a,b);
-    }
-   }
    if(drag?.surface&&pending.length===2){
     const [[x,y],[u,v]]=pending;
     c.strokeStyle='#ffe3a0';c.lineWidth=2;c.strokeRect(xp(Math.min(x,u)),yp(Math.min(y,v)),Math.abs(u-x)*s,Math.abs(v-y)*s);
@@ -335,13 +327,6 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
     c.font='bold 12px system-ui';c.textAlign='center';c.lineWidth=3;c.strokeStyle='#162028';
     c.strokeText(label,xp(x-origin[0]),yp(y-origin[1]));c.fillStyle='#f2e2b8';c.fillText(label,xp(x-origin[0]),yp(y-origin[1]));
    }
-  if(levelDraft){
-   for(const [p,label,color] of [[levelDraft.start,'A','#a9ecbf'],[levelDraft.goal,'B','#f5c36d']]){
-    const x=xp(p[0]+.5-origin[0]),y=yp(p[1]+.5-origin[1]);
-    c.beginPath();c.arc(x,y,9,0,Math.PI*2);c.fillStyle=color;c.fill();
-    c.fillStyle='#18252b';c.font='bold 11px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(label,x,y);
-   }
-  }
   function ghost(shape,tint='#8abbaa55'){
    c.beginPath();for(const loop of shape){if(loop.length){points(loop);c.closePath();}}
    c.fillStyle=tint;c.fill('evenodd');c.strokeStyle='#e9b865';c.stroke();
@@ -1073,9 +1058,6 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   for(const loop of level.loops){ctx.moveTo(...project(loop[0]));for(const pt of loop.slice(1))ctx.lineTo(...project(pt));ctx.closePath();}
   const colors={'Hầm ngục':'#7f9aa7','Sân và thành':'#8baa8f','Cầu và lối đi':'#b69978','Bố cục phức tạp':'#85b2a7'};
   ctx.fillStyle=level.color||colors[level.group];ctx.fill('evenodd');ctx.strokeStyle='#d4dedc';ctx.stroke();
-  for(const [p,color] of [[level.start,'#b0f2bc'],[level.goal,'#ffcc7b']]){
-   ctx.beginPath();ctx.arc(...project(p),2.3,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();
-  }
   const card=el('button',{type:'button',class:'outline-template','data-level':level.id,onclick:()=>chooseLevel(level)},
    icon,el('strong',{},level.name),el('small',{},level.w+' × '+level.h+' ô'+(level.sample?' · Mẫu gốc':'')));
   levelTiles.set(level.id,card);levelCards.append(card);
@@ -1119,9 +1101,6 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    const icon=el('canvas',{width:92,height:58,'aria-hidden':'true'}),ctx=icon.getContext('2d');
    const spec=makeSpec(item),w=46,h=29,plan=planSurface(w,h,spec);
    drawSurfaceTerrain(ctx,w,h,spec,(x,y)=>[x*2,y*2],{sketch:true});
-   if(item.w)for(const [x,y] of [plan.start,plan.goal]){
-    ctx.fillStyle='#fff0ae';ctx.fillRect(x*2,y*2,3,3);
-   }
    const tile=el('button',{type:'button',class:'outline-template',onclick:()=>onChoose(item)},icon,
     el('strong',{},item.name),item.w?el('small',{},item.w+' × '+item.h+' ô'):null);
    if(!item.w){
