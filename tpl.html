@@ -328,6 +328,16 @@ canvas.main{flex:1;min-height:0;min-width:0;width:100%;display:block;touch-actio
  .outline-tool{align-self:stretch!important;width:100%!important;min-width:0;padding:4px 2px}
  .outline-tools>span,.outline-tools>div{flex-wrap:wrap}
 }
+
+/* Keep shortcut controls inside the narrow left rail; hidden scrollbars preserve its full width. */
+@media(min-width:901px){
+ .outline-tool-rail{width:72px!important;min-width:72px!important;overflow-y:auto!important;overflow-x:hidden!important;scrollbar-width:none!important;align-items:stretch!important}
+ .outline-tool-rail::-webkit-scrollbar{display:none!important;width:0!important}
+ .outline-tools{width:100%!important;min-width:0!important;flex:0 0 auto!important;align-items:stretch!important;overflow:visible!important}
+ .outline-tools>*{flex:0 0 100%!important;width:100%!important;min-width:0!important;max-width:100%!important;align-self:stretch!important;box-sizing:border-box!important}
+ .outline-tool{width:100%!important;min-width:0!important;max-width:100%!important;align-self:stretch!important;white-space:normal!important;overflow-wrap:anywhere}
+ .outline-setup{width:100%!important;min-width:0!important;box-sizing:border-box!important}
+}
 </style></head><body><div id="app">
 <div id="bar"><h1>Xưởng Kiến Trúc Game</h1><button id="assemble2dbtn" class="tabbtn" data-v="2d" type="button">Ráp Cảnh 2D</button><button class="tabbtn" data-v="3d">🧱 3D</button><button id="outlinebtn" class="tabbtn">Đường bao</button><button id="zipscenebtn" class="tabbtn">Cảnh ZIP</button><button id="studiobtn" class="tabbtn">Dự án game</button><button id="playbtn" class="tabbtn" style="background:#2e8b57;color:#fff">🎮 Chơi</button><button id="chkbtn" class="tabbtn" style="background:#3a6ea5;color:#fff">✅ Kiểm</button><button id="helpbtn" class="tabbtn" title="Phím tắt F1">Phím tắt</button><button id="relbtn" class="tabbtn" style="background:#b8742a;color:#fff">🚀 Xuất</button></div>
 <section id="xuong-startup" aria-label="Trạng thái khởi động">
