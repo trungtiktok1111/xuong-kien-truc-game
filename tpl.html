@@ -338,6 +338,11 @@ canvas.main{flex:1;min-height:0;min-width:0;width:100%;display:block;touch-actio
  .outline-tool{width:100%!important;min-width:0!important;max-width:100%!important;align-self:stretch!important;white-space:normal!important;overflow-wrap:anywhere}
  .outline-setup{width:100%!important;min-width:0!important;box-sizing:border-box!important}
 }
+
+@media(min-width:901px){
+ .outline-tools>*{flex:0 0 auto!important}
+ .outline-tool{flex:0 0 auto!important;min-height:50px!important;height:auto!important}
+}
 </style></head><body><div id="app">
 <div id="bar"><h1>Xưởng Kiến Trúc Game</h1><button id="assemble2dbtn" class="tabbtn" data-v="2d" type="button">Ráp Cảnh 2D</button><button class="tabbtn" data-v="3d">🧱 3D</button><button id="outlinebtn" class="tabbtn">Đường bao</button><button id="zipscenebtn" class="tabbtn">Cảnh ZIP</button><button id="studiobtn" class="tabbtn">Dự án game</button><button id="playbtn" class="tabbtn" style="background:#2e8b57;color:#fff">🎮 Chơi</button><button id="chkbtn" class="tabbtn" style="background:#3a6ea5;color:#fff">✅ Kiểm</button><button id="helpbtn" class="tabbtn" title="Phím tắt F1">Phím tắt</button><button id="relbtn" class="tabbtn" style="background:#b8742a;color:#fff">🚀 Xuất</button></div>
 <section id="xuong-startup" aria-label="Trạng thái khởi động">
