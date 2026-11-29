@@ -1,6 +1,6 @@
 import {surfaceContours} from '../src/surfaceContours.js';
 import {mapCollision} from '../src/mapCollision.js';
-import {surfaceLevels,surfacePieces} from '../src/surfaceLibrary.js';
+import {surfaceLevels,surfacePieces,surfaceLevelById} from '../src/surfaceLibrary.js';
 import {placedPropFrame} from '../src/proj.js';
 import {decoZones,zonesHit} from '../src/zones.js';
 import test from 'node:test';
@@ -45,13 +45,15 @@ test('every named surface layout has unique repeatable terrain and no authored s
   const plan=planSurface(w,h,spec);
   assert.equal(level.start,undefined,level.name);
   assert.equal(level.goal,undefined,level.name);
+  assert.ok(level.shapes.every(shape=>shape.kind===level.terrain),level.name);
   assert.deepEqual(plan,planSurface(w,h,spec),level.name);
   const signature=Array.from(planSurface(46,29,spec).tiles).join(',');
   assert.ok(!signatures.has(signature),level.name);
   signatures.add(signature);
  }
- assert.equal(signatures.size,55);
- assert.equal(new Set(surfacePieces.map(item=>item.id)).size,60);
+ assert.equal(signatures.size,25);
+ assert.equal(new Set(surfacePieces.map(item=>item.id)).size,39);
+ assert.ok(surfacePieces.every(piece=>piece.shapes.every(shape=>shape.kind===piece.terrain)));
 });
 
 test('a quarter turn rotates a shaped stamp and the sea requires a dedicated bridge',()=>{
@@ -83,7 +85,7 @@ test('saved surface tree art and its collision use the same projected ground con
 });
 
 test('surface sketch and textured terrain share the curved geometry and bridge collision',()=>{
- const level=surfaceLevels.find(item=>item.id==='tran-hai-cau'),{w,h}=level;
+ const level=surfaceLevelById.get('tran-hai-cau'),{w,h}=level;
  const spec=surfaceFromLevel(level),raw=planSurface(w,h,{...spec,finish:false},{geometry:true});
  const finished=planSurface(w,h,{...spec,finish:true},{geometry:true});
  assert.deepEqual(raw.detail,finished.detail);
