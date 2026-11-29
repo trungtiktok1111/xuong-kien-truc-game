@@ -31,7 +31,7 @@ function group(group,profile,rows){
  return rows.map(([id,name,w,h,shapes,lots=[]])=>({id,name,group,profile,w,h,shapes,lots}));
 }
 
-export const surfaceLevels=[
+const legacySurfaceLevels=[
  ...group('Đồng bằng và rừng','plain',[
   ['doi-co','Đồi Cỏ Ba Lối',72,64,[oval('meadow',52,46,34,34),forest(16,17,24,19),forest(74,87,17,17),main(0,52,33,52,63,44,86,54,100,54),branch(33,52,38,20,61,10),path('trail',2,63,44,65,66,83,77)]],
   ['rung-cua','Rừng Cửa Bắc',76,72,[forest(50,46,58,53),oval('meadow',40,49,30,21),main(50,0,50,27,38,48,50,73,50,100),path('trail',2,38,48,11,55,15,76,50,73)]],
@@ -122,7 +122,7 @@ export const surfaceLevels=[
 ];
 
 const pieceGroup=(group,rows)=>rows.map(([id,name,...shapes])=>({id,name,group,shapes}));
-export const surfacePieces=[
+const legacySurfacePieces=[
  ...pieceGroup('Đất và công trình',[
   ['meadow','Bãi cỏ tròn',oval('meadow',50,50,48,42)],
   ['plain','Đồng bằng',box('plain',0,0,100,100)],
@@ -211,9 +211,29 @@ export const surfacePieces=[
  ]),
 ];
 
+// Each new map is a single named terrain. Old mixed layouts remain readable in saved maps.
+const terrainCatalog=[
+ ['plain','Đồng bằng'],['forest','Rừng'],['mountain','Núi'],['hill','Đồi'],
+ ['dungeon','Hầm'],['palace','Địa cung'],['sea','Biển'],['lake','Hồ'],
+ ['pond','Ao'],['river','Sông'],['stream','Suối'],['canal','Kênh'],['creek','Rạch']
+];
+const pureShape=(kind,form)=>form==='full'?box(kind,0,0,100,100):
+ form==='oval'?oval(kind,50,50,43,39):form==='strip'?box(kind,40,0,20,100):
+ form==='corner'?box(kind,0,0,50,55):path(kind,20,50,0,36,32,64,67,50,100);
+export const surfaceLevels=terrainCatalog.flatMap(([kind,name])=>{
+ const full={id:'terrain-'+kind+'-full',name:name+' · Toàn vùng',group:name,profile:'plain',terrain:kind,
+  w:80,h:64,shapes:[pureShape(kind,'full')],lots:[]};
+ return kind==='plain'?[full]:[full,{id:'terrain-'+kind+'-oval',name:name+' · Vùng tự do',
+  group:name,profile:'plain',terrain:kind,w:80,h:64,shapes:[pureShape(kind,'oval')],lots:[]}];
+});
+export const surfacePieces=terrainCatalog.flatMap(([kind,name])=>[
+ {id:'terrain-piece-'+kind+'-oval',name:name+' · Mảng tròn',group:name,terrain:kind,shapes:[pureShape(kind,'oval')]},
+ {id:'terrain-piece-'+kind+'-strip',name:name+' · Dải dài',group:name,terrain:kind,shapes:[pureShape(kind,'strip')]},
+ {id:'terrain-piece-'+kind+'-corner',name:name+' · Góc',group:name,terrain:kind,shapes:[pureShape(kind,'corner')]}
+]);
 const byId=list=>new Map(list.map(item=>[item.id,item]));
-export const surfaceLevelById=byId(surfaceLevels);
-export const surfacePieceById=byId(surfacePieces);
+export const surfaceLevelById=byId([...legacySurfaceLevels,...surfaceLevels]);
+export const surfacePieceById=byId([...legacySurfacePieces,...surfacePieces]);
 
 export function inSurfaceShape(shape,x,y){
  if(shape.box){
