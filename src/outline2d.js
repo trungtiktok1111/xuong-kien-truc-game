@@ -92,7 +92,8 @@ function cutGateOpenings(geo,ents,angle){
  });
  return {...geo,walls};
 }
-export function stoneBackdrop(cx,w,h){
+export function stoneBackdrop(cx,w,h,dungeon=false){
+ if(dungeon){cx.fillStyle='#030405';cx.fillRect(0,0,w,h);return;}
  const g=cx.createRadialGradient(w*.51,h*.47,10,w*.51,h*.47,Math.max(w,h)*.62);
  g.addColorStop(0,'#2b4648');g.addColorStop(1,'#101b23');cx.fillStyle=g;cx.fillRect(0,0,w,h);
 }
