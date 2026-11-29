@@ -152,8 +152,10 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  const toggleOutlineShortcuts=()=>{
   if(shortcutDialog){shortcutDialog.close();shortcutDialog.remove();shortcutDialog=null;return;}
   const rows=[
+   ['V / M / G','Chỉnh điểm / di chuyển đường / đa giác'],
+   ['R / O / S','Chữ nhật / hình elip / quét chọn'],
+   ['C / L','Nối hành lang / chọn đoạn tường'],
    ['Ctrl+Z / Ctrl+Y','Hoàn tác / làm lại'],['Ctrl+C → Ctrl+V','Sao chép vùng quét / bật dán vùng'],
-   ['L','Chọn công cụ tường; bấm lần lượt các điểm để tự vẽ đoạn nối'],
    ['Mũi tên khi chọn tường','Mở rộng lựa chọn theo hướng đó; giữ phím để kéo dài vùng chọn'],
    ['Q / E khi đặt mẫu','Xoay mẫu −15° / +15°'],['Cuộn chuột','Phóng to / thu nhỏ quanh con trỏ'],
    ['Giữ chuột giữa + kéo','Di chuyển khung nhìn'],['Esc','Hủy thao tác đang vẽ hoặc đang đặt']
@@ -166,7 +168,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  };
  window.addEventListener('outline-shortcuts',toggleOutlineShortcuts);
  const aim=el('div',{class:'map-aim',hidden:true});
- const canvas=el('canvas',{width:'760',height:'465',style:'display:block;width:100%;height:auto;background:#141d24;border:1px solid #50606a;touch-action:none'});
+ const canvas=el('canvas',{width:'760',height:'465',tabIndex:0,'aria-label':'Mặt bằng bản đồ · dùng phím tắt và chuột',style:'display:block;width:100%;height:auto;background:#141d24;border:1px solid #50606a;touch-action:none'});
  const c=canvas.getContext('2d'),status=el('p',{class:'hint'}),toolbar=el('div',{class:'row outline-tools'}),footer=el('div',{class:'row',style:'margin-top:10px'});
  let s,ox,oy,pan=null;
  const fitScale=()=>Math.min((canvas.width-40)/W,(canvas.height-40)/H);
@@ -736,7 +738,9 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  canvas.onpointercancel=()=>{pan=null;if(drag?.snapshot){({loops,base:baseLoops,pieces}=drag.snapshot);}drag=null;pending=[];draw();};
  box.onkeydown=e=>{
    if(e.target?.matches('input,select,textarea'))return;
-   if(mode==='wall'&&wallSelectionMode==='extend'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
+   const toolKey=!e.ctrlKey&&!e.metaKey&&!e.altKey?toolShortcuts.get(e.key.toLowerCase()):null;
+   if(toolKey){e.preventDefault();e.stopPropagation();select(toolKey);}
+   else if(mode==='wall'&&wallSelectionMode==='extend'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
     e.preventDefault();extendWallSelection(e.key);
    }
    else if(e.key==='Delete'&&pickedPiece&&box.dataset.page!=='preview'){e.preventDefault();removePiece();}
@@ -766,8 +770,10 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   value:map.cfg.outline?.floorThickness??.35,style:'width:68px'});
  const slabDepth=()=>Math.max(0,Math.min(4,Number(floorThickness.value)||0));
  const collision=el('input',{type:'checkbox'});collision.checked=map.cfg.outline?.floorCollision!==false;
- for(const [key,label] of [['select','Chỉnh điểm'],['move','Di chuyển đường'],['polygon','Đa giác'],['rect','Chữ nhật'],['ellipse','Hình elip'],['scan','Quét chọn'],['corridor','Nối hành lang'],['wall','Chọn đoạn tường']]){
-  const button=B(label,()=>select(key));modeButtons.set(key,button);toolbar.append(button);
+ const toolShortcuts=new Map([['v','select'],['m','move'],['g','polygon'],['r','rect'],['o','ellipse'],['s','scan'],['c','corridor'],['l','wall']]);
+ for(const [shortcut,key,label] of [['V','select','Chỉnh điểm'],['M','move','Di chuyển đường'],['G','polygon','Đa giác'],['R','rect','Chữ nhật'],['O','ellipse','Hình elip'],['S','scan','Quét chọn'],['C','corridor','Nối hành lang'],['L','wall','Chọn đoạn tường']]){
+  const button=el('button',{class:'b outline-tool',type:'button','aria-label':label+' ('+shortcut+')','aria-keyshortcuts':shortcut,onclick:()=>select(key)},
+   el('kbd',{},shortcut),el('span',{},label));modeButtons.set(key,button);toolbar.append(button);
  }
  function nearestWallRun(p){
   // Include short curve edges so every visible outline edge remains selectable.
@@ -1807,7 +1813,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  }
  createLabel=B('Tạo màn mới từ hình này',()=>createDraft());
  clearButton=B('Bỏ lớp đường bao',async()=>{if(!map.cfg.outline||!await yes('Bỏ tường bao, mép cong và những cổng gắn vào tường bao của màn hiện tại?'))return;if(editor.clearOutline()!==false)closeOutline();});
- buttons.append(applyButton,createLabel,clearButton,B('Đóng',closeOutline));
+ buttons.append(applyButton,createLabel,clearButton);
  const wideOutline=matchMedia('(min-width:901px)');
  const workspaceTabs=new Map();
  function switchWorkspace(page){
@@ -1831,11 +1837,16 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  let edited=false;
  ov.addEventListener('change',()=>{edited=true;});
  const workspaceTitle=el('h2',{},is3D?'Đường Bao 3D · mặt bằng XZ':'Đường bao bản đồ');
- const header=el('div',{class:'outline-workspace-header row'},workspaceTitle,...workspaceTabs.values(),assemblyLink,B('Đóng',closeOutline));
- const drawingWrap=el('div',{class:'outline-canvas-wrap',style:'position:relative'},canvas,aim);
- const drawingArea=el('div',{class:'outline-drawing-area'},gridSetup,gridNote,viewTools,drawingWrap,status);
- const plan=el('section',{class:'outline-plan-page'},surfacePanel,setup,toolbar,
-  el('div',{class:'outline-layout'},drawingArea,library));
+ const header=el('div',{class:'outline-workspace-header row'},workspaceTitle,...workspaceTabs.values(),assemblyLink,buttons,B('Đóng',closeOutline));
+ const drawingWrap=el('div',{class:'outline-canvas-wrap',style:'position:relative'},canvas,aim,gridNote,status);
+ const toolRail=el('aside',{class:'outline-tool-rail','aria-label':'Công cụ mặt bằng'},toolbar,setup);
+ const drawingArea=el('div',{class:'outline-drawing-area'},drawingWrap);
+ const gridSettings=el('details',{class:'outline-control-drawer'},el('summary',{},'Lưới & góc nhìn'),gridSetup,viewTools);
+ const surfaceSettings=surfacePanel?el('details',{class:'outline-control-drawer'},el('summary',{},'Mặt đất & địa hình'),surfacePanel):null;
+ if(surfaceSettings)library.prepend(surfaceSettings);
+ library.prepend(gridSettings);
+ const plan=el('section',{class:'outline-plan-page'},
+  el('div',{class:'outline-layout'},toolRail,drawingArea,library));
  const outlineDimensions=el('details',{open:''},el('summary',{},'Kích thước sàn, tường và vùng chặn'),footer);
  const settings=el('section',{class:'outline-settings-page'},linkPanel,guideBox('outline',appGuides.outline),outlineDimensions);
  library.append(editShape);
@@ -1867,7 +1878,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   ov.append(el('div',{class:'row scene-materials-actions'},applyMaterials,closeMaterials),materialsPanel,directionalPanel(editor),actionStatus);
   dock.classList.add('has-materials');dock.append(ov);
  }else{
-  box.append(header,plan,settings,buttons,actionStatus);
+  box.append(header,plan,settings,actionStatus);
   ov.append(box);document.body.append(ov);
   switchWorkspace('plan');
   layoutObserver=new ResizeObserver(()=>{
