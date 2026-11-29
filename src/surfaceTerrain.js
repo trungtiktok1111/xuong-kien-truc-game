@@ -123,7 +123,7 @@ export function planSurface(w,h,spec,style={}){
   if(route===K.bridge)tiles[i]=wet===255?K.branch:K.bridge;
   else if(wet!==255)tiles[i]=route!==255&&wet!==K.sea?K.bridge:wet;
   else tiles[i]=route!==255?route:base;
-  blocked[i]=Number(isWet(tiles[i])||tiles[i]===K.mountain);
+  blocked[i]=Number(isWet(tiles[i])||tiles[i]===K.mountain||tiles[i]===K.forest);
   if(route!==255||wet!==255)continue;
   if(style.detail)continue;
   const shade=surfaceHash(x,y,seed);
