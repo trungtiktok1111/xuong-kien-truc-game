@@ -79,8 +79,22 @@ function terrainGeometry(w,h,spec){
 const sketchColors=[
  '#728377','#96a68c','#4c6c57','#778189','#a79b7b','#bab2a3','#b5a581','#728979',
  '#d4c4a4','#c3b395','#b7aa87','#ad9e82','#436b80','#4e8698','#528b99','#71a5ab',
- '#5d929d','#5d8992','#ab8866','#a29283'
+ '#5d929d','#5d8992','#ab8866','#a29283',
+ '#9ba186','#848c8c','#99939b','#6499a4'
 ];
+const uploadedImages=new Map();
+function uploadedPattern(ctx,geo,url,scale){
+ let image=uploadedImages.get(url);
+ if(!image){
+  image=new Image();uploadedImages.set(url,image);
+  image.onload=()=>{geo.bitmap=null;window.dispatchEvent(new Event('resize'));};
+  image.src=url;
+ }
+ if(!image.complete||!image.naturalWidth)return null;
+ const pattern=ctx.createPattern(image,'repeat');
+ pattern?.setTransform(new DOMMatrix().scale(scale/Math.max(1,image.naturalWidth)));
+ return pattern;
+}
 function terrainPattern(ctx,geo,kind,sheet,index,scale){
  if(!sheet?.img)return null;
  const id=kind+'|'+sheet.name+'|'+index;
@@ -113,7 +127,9 @@ function paintTerrain(ctx,w,h,spec,project,{sheets=[],materials=[],sketch=spec.f
   const loops=geo.loops[kind];
   if(!loops.length)continue;
   const selected=(kind===K.plain||kind===K.meadow||kind===K.plaza)&&custom.length?custom[kind===K.plain?0:kind===K.meadow?1%custom.length:2%custom.length]:null;
-  ctx.fillStyle=(!sketch&&terrainPattern(ctx,geo,kind,selected||built,selected?0:kind*4,scale))||palette[kind];
+  const uploaded=spec.textureByKind?.[surfaceTypes[kind][0]];
+  ctx.fillStyle=(uploaded&&uploadedPattern(ctx,geo,uploaded,scale))||
+   (!sketch&&kind<=K.lot&&terrainPattern(ctx,geo,kind,selected||built,selected?0:kind*4,scale))||palette[kind];
   ctx.strokeStyle=ctx.fillStyle;
   ctx.save();ctx.scale(1/scale,1/scale);
   trace(ctx,loops,w*scale,h*scale);
@@ -129,7 +145,7 @@ function paintTerrain(ctx,w,h,spec,project,{sheets=[],materials=[],sketch=spec.f
 
 export function drawSurfaceTerrain(ctx,w,h,spec,project,options={}){
  if(options.sketch)return paintTerrain(ctx,w,h,spec,project,options);
- const geo=terrainGeometry(w,h,spec),key=(options.materials||[]).join('|');
+ const geo=terrainGeometry(w,h,spec),key=(options.materials||[]).join('|')+'|'+Object.keys(spec.textureByKind||{}).join('|');
  if(!geo.bitmap||geo.skin!==key){
   const q=Math.max(3,Math.min(40,Math.floor(Math.sqrt(8e6/(w*h))))),tile=document.createElement('canvas');
   tile.width=w*q;tile.height=h*q;
