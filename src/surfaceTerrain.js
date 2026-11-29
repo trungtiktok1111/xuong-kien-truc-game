@@ -45,8 +45,8 @@ export function planSurface(w,h,spec,style={}){
  const detail=style.detail||1,baseW=w/detail,baseH=h/detail;
  const junction=Math.round(baseH*.51);
  const cell=([x,y])=>[clamp(Math.floor(x*w/100),0,w-1),clamp(Math.floor(y*h/100),0,h-1)];
- const start=layout?cell(layout.start):[Math.max(1,Math.floor(w*.12)),clamp(junction,1,h-2)];
- const goal=layout?cell(layout.goal):[clamp(Math.floor(w*(waters.has('sea')?.68:.87)),1,w-2),start[1]];
+ const start=[Math.max(1,Math.floor(w*.12)),clamp(junction,1,h-2)];
+ const goal=[clamp(Math.floor(w*(waters.has('sea')?.68:.87)),1,w-2),start[1]];
  const houseLots=[];
  const delta=Math.min(baseW,baseH);
  if(!layout)for(let y=0;y<h;y++)for(let x=0;x<w;x++){
