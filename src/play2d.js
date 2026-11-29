@@ -97,7 +97,7 @@ export function play2D(o){
   tbtn('Va chạm: tắt',b=>{dbgMode=dbgMode?0:1;lab(b,'Va chạm',dbgMode);});
   tbtn('✔ Tự kiểm',()=>runCheck());
   tbtn('↺ Đặt lại',()=>resetAll());
-  if(o.published)for(const b of [...TB.children].slice(1))b.hidden=true;
+  if(o.published){for(const b of [...TB.children])b.hidden=true;cameraValue.hidden=true;}
   let crouchButton;
   if(!SIDE)crouchButton=tbtn('Cúi · C',toggleCrouch);
   ov.append(TB,el('div',{style:'position:absolute;left:10px;bottom:calc(env(safe-area-inset-bottom) + 8px);color:#fffc;font:12px system-ui;text-shadow:0 1px 2px #000;pointer-events:none;max-width:60%'},'Nhấp chuột hoặc minimap để tự đi · Shift đổi đi/chạy · W/A/S/D hoặc phím mũi tên · Space/J đánh · 1–9 dùng chiêu · C cúi/đứng'+(o.published?'':' · +/− thu phóng')));
