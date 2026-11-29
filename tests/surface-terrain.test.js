@@ -38,22 +38,20 @@ test('independent surface patches can add new water and reopen a crossing',()=>{
  assert.ok(open.blocked.every(n=>!n));
 });
 
-test('every named surface layout has its own repeatable route and belongs to a complete catalog',()=>{
+test('every named surface layout has unique repeatable terrain and no authored start or goal',()=>{
  const signatures=new Set();
  for(const level of surfaceLevels){
   const {w,h}=level,spec=surfaceFromLevel(level);
   const plan=planSurface(w,h,spec);
-  const blocked=plan.blocked.slice();
-  for(const {x,y,kind} of plan.trees)if(kind==='tree')blocked[y*w+x]=1;
-  for(const {x,y} of plan.houseLots)for(let j=0;j<3;j++)for(let i=0;i<2;i++)blocked[(y+j)*w+x+i]=1;
-  assert.ok(surfaceReachable(w,h,blocked,plan.start).some(({x,y})=>x===plan.goal[0]&&y===plan.goal[1]),level.name);
+  assert.equal(level.start,undefined,level.name);
+  assert.equal(level.goal,undefined,level.name);
   assert.deepEqual(plan,planSurface(w,h,spec),level.name);
   const signature=Array.from(planSurface(46,29,spec).tiles).join(',');
   assert.ok(!signatures.has(signature),level.name);
   signatures.add(signature);
  }
- assert.equal(signatures.size,35);
- assert.equal(new Set(surfacePieces.map(item=>item.id)).size,30);
+ assert.equal(signatures.size,55);
+ assert.equal(new Set(surfacePieces.map(item=>item.id)).size,60);
 });
 
 test('a quarter turn rotates a shaped stamp and the sea requires a dedicated bridge',()=>{
