@@ -78,7 +78,47 @@ export const surfaceLevels=[
   ['mui-da','Mũi Đá và Đường Ven Bờ',88,74,[8,37],[76,76],[box('sea',83,0,17,100),oval('sand',76,60,17,25),mountain(70,23,21,24),forest(42,19,16,17),main(0,37,35,37,51,54,75,54,76,76)],[[57,57],[66,57]]],
   ['dam-pha','Đầm Phá Sau Cồn Cát',86,80,[9,50],[78,65],[box('sand',75,0,25,100),box('sea',90,0,10,100),oval('wetland',54,45,32,46),oval('lake',58,45,24,32),main(0,50,28,50,28,81,78,81,78,65),path('lane',3,18,31,18,11,80,11,80,66)],[[22,56],[81,66]]],
   ['lang-chai-cua-song','Làng Chài Cửa Sông',100,80,[8,50],[83,88],[box('sand',70,0,30,100),box('sea',84,0,16,100),river(45,0,48,26,56,51,82,70,88,100),main(0,50,42,50,56,50,76,67,83,88),branch(15,50,15,22),branch(32,50,32,78),path('bridge',8,42,50,56,50),path('lane',3,56,50,70,35,85,34)],[[17,32],[28,32],[16,69],[30,68],[62,28],[72,27],[62,45],[72,48]]],
- ])
+ ]),
+ ...group('Biển','coast',[
+  ['sea-cape','Mũi đất giữa biển',92,76,[11,50],[59,50],[box('sea',0,0,100,100),oval('sand',24,50,53,31),path('trail',3,0,50,57,50)]],
+  ['sea-inlet','Vịnh biển ôm bờ',92,76,[10,20],[10,80],[box('sand',0,0,100,100),oval('sea',99,50,69,34),path('trail',3,10,20,26,35,26,65,10,80)]],
+ ]),
+ ...group('Sông','plain',[
+  ['river-isle','Sông vòng quanh cù lao',90,76,[10,48],[90,48],[path('river',21,47,0,39,25,34,50,47,100),path('river',21,47,0,60,25,66,50,47,100),oval('meadow',49,40,16,17),path('bridge',9,0,48,100,48)]],
+  ['river-forks','Hợp lưu ba nhánh',90,76,[10,19],[92,76],[path('river',17,0,19,43,45,68,78,100,78),path('river',17,100,8,63,33,43,45),path('trail',3,10,19,22,67,92,76)]],
+ ]),
+ ...group('Hồ','plain',[
+  ['lake-twins','Hai hồ nối nhau',86,74,[10,50],[90,50],[oval('lake',29,43,22,28),oval('lake',72,57,24,31),path('stream',10,37,47,64,53),path('trail',3,0,50,100,50)]],
+  ['lake-ring','Hồ và đường vòng bờ',86,74,[9,50],[91,50],[oval('lake',50,50,29,32),path('trail',3,0,50,18,20,50,10,82,20,100,50)]],
+ ]),
+ ...group('Suối','plain',[
+  ['stream-valley','Suối qua thung lũng',86,74,[9,52],[91,52],[mountain(20,18,22,19),mountain(79,81,22,19),stream(0,12,30,27,45,53,66,72,100,85),path('trail',3,0,52,100,52)]],
+  ['stream-branches','Suối ba nhánh',86,74,[10,50],[90,50],[stream(50,0,48,49,52,100),stream(0,28,25,33,48,49),stream(100,25,76,35,48,49),path('trail',3,0,50,100,50)]],
+ ]),
+ ...group('Kênh','village',[
+  ['canal-grid','Kênh ngang dọc',88,72,[9,50],[91,50],[path('canal',12,50,0,50,100),path('canal',12,0,31,100,31),path('bridge',10,0,50,100,50)]],
+  ['canal-lock','Kênh qua bến',88,72,[10,70],[90,70],[path('canal',15,0,30,67,30,67,100),plaza(16,40,27,29),plaza(70,45,24,26),path('bridge',9,0,70,100,70)]],
+ ]),
+ ...group('Rạch','plain',[
+  ['creek-delta','Rạch nhỏ vùng châu thổ',88,72,[10,50],[90,50],[path('canal',7,0,21,32,35,60,56,100,75),path('canal',6,32,35,29,76,0,92),path('canal',6,60,56,85,31,100,22),path('trail',3,0,50,100,50)]],
+  ['creek-grove','Rạch xuyên rừng',88,72,[10,50],[90,50],[forest(25,24,27,22),forest(76,75,26,23),path('canal',6,48,0,31,32,66,68,53,100),path('trail',3,0,50,100,50)]],
+ ]),
+ ...group('Núi','temple',[
+  ['mountain-gate','Lối qua hai vách núi',90,76,[9,50],[91,50],[mountain(49,11,51,27),mountain(51,89,51,26),path('trail',5,0,50,50,50,100,50)]],
+  ['mountain-pass','Đèo uốn qua ba núi',90,76,[10,80],[89,19],[mountain(24,20,22,19),mountain(71,28,25,20),mountain(48,81,26,17),path('trail',5,0,80,29,65,45,45,69,43,100,19)]],
+ ]),
+ ...group('Rừng','plain',[
+  ['forest-loop','Rừng có đường vòng',88,74,[9,50],[91,50],[forest(50,50,49,47),oval('meadow',52,49,17,18),path('trail',4,0,50,29,25,72,25,100,50),path('trail',4,29,25,52,49,72,25)]],
+  ['forest-crossing','Rừng bốn lối mòn',88,74,[9,50],[91,50],[forest(50,50,50,48),path('trail',5,0,50,100,50),path('trail',5,50,0,50,100)]],
+ ]),
+ ...group('Đồi','plain',[
+  ['hill-road','Đường men triền đồi',86,74,[9,80],[91,20],[oval('mountain',28,27,24,20),oval('meadow',71,73,26,22),path('trail',5,0,80,34,65,53,43,100,20)]],
+  ['hill-valley','Thung lũng giữa đồi',86,74,[9,50],[91,50],[oval('mountain',50,5,48,28),oval('mountain',50,95,47,29),oval('meadow',50,50,34,21),path('trail',5,0,50,100,50)]],
+ ]),
+ ...group('Đảo','coast',[
+  ['island-bay','Đảo có vịnh và bến',90,76,[18,50],[67,30],[box('sea',0,0,100,100),oval('sand',50,50,42,39),oval('sea',81,50,32,17),forest(31,36,19,17),path('trail',4,18,50,48,58,67,30)]],
+  ['island-twins','Hai đảo nhỏ',90,76,[24,50],[74,50],[box('sea',0,0,100,100),oval('sand',25,50,21,29),oval('sand',74,50,22,28),path('bridge',7,43,50,57,50)]],
+ ]),
 ];
 
 const pieceGroup=(group,rows)=>rows.map(([id,name,...shapes])=>({id,name,group,shapes}));
@@ -118,7 +158,57 @@ export const surfacePieces=[
   ['junction','Ngã ba',path('main',22,0,50,100,50),path('branch',16,50,50,50,100)],
   ['cross','Ngã tư',path('main',22,0,50,100,50),path('main',22,50,0,50,100)],
   ['bridge','Cầu nối hai bờ',path('bridge',22,0,50,100,50)],
- ])
+ ]),
+ ...pieceGroup('Biển',[
+  ['sea-band','Dải biển',box('sea',0,0,100,100)],
+  ['sea-shore','Bờ biển thẳng',box('sand',0,0,55,100),box('sea',55,0,45,100)],
+  ['sea-cove','Vịnh biển cong',oval('sand',50,50,50,50),oval('sea',96,50,48,37)],
+ ]),
+ ...pieceGroup('Sông',[
+  ['river-wide','Sông rộng',path('river',40,50,0,50,100)],
+  ['river-s-turn','Sông chữ S',path('river',23,50,0,25,25,75,75,50,100)],
+  ['river-cross','Sông hợp lưu',path('river',22,50,0,50,100),path('river',18,0,50,100,50)],
+ ]),
+ ...pieceGroup('Hồ',[
+  ['lake-round','Hồ tròn',oval('lake',50,50,41,42)],
+  ['lake-crescent','Hồ lưỡi liềm',oval('lake',50,50,46,42),oval('plain',70,42,30,27)],
+  ['lake-linked','Hai hồ nối dòng',oval('lake',25,38,21,28),oval('lake',75,61,22,29),path('stream',10,38,45,62,55)],
+ ]),
+ ...pieceGroup('Suối',[
+  ['stream-straight','Suối thẳng',path('stream',12,50,0,50,100)],
+  ['stream-turn','Suối cong',path('stream',10,0,50,40,50,50,62,50,100)],
+  ['stream-fork','Suối phân nhánh',path('stream',10,50,0,50,100),path('stream',9,50,50,100,50)],
+ ]),
+ ...pieceGroup('Kênh',[
+  ['canal-wide','Kênh thẳng rộng',path('canal',25,50,0,50,100)],
+  ['canal-corner','Kênh góc vuông',path('canal',16,0,50,50,50,50,100)],
+  ['canal-junction','Kênh ngã tư',path('canal',15,50,0,50,100),path('canal',15,0,50,100,50)],
+ ]),
+ ...pieceGroup('Rạch',[
+  ['creek-thin','Rạch nhỏ thẳng',path('canal',7,50,0,50,100)],
+  ['creek-meander','Rạch uốn quanh',path('canal',7,50,0,24,28,76,71,50,100)],
+  ['creek-branch','Rạch chia nhánh',path('canal',7,50,0,50,100),path('canal',6,50,50,100,70)],
+ ]),
+ ...pieceGroup('Núi',[
+  ['mountain-range','Dãy núi chắn ngang',mountain(50,50,50,32)],
+  ['mountain-gap','Khe núi có đường',mountain(25,50,23,45),mountain(75,50,23,45),path('trail',8,50,0,50,100)],
+  ['mountain-peak','Đỉnh núi đơn',mountain(50,50,35,40)],
+ ]),
+ ...pieceGroup('Rừng',[
+  ['forest-dense','Rừng rậm',forest(50,50,48,46)],
+  ['forest-trail','Lối mòn xuyên rừng',forest(50,50,48,46),path('trail',9,0,50,50,50,100,50)],
+  ['forest-clearing','Bãi trống trong rừng',forest(50,50,48,46),oval('meadow',50,50,22,21)],
+ ]),
+ ...pieceGroup('Đồi',[
+  ['hill-round','Đồi tròn',oval('mountain',50,50,35,29)],
+  ['hill-twins','Hai gò đồi',oval('mountain',30,43,25,26),oval('mountain',73,60,24,25)],
+  ['hill-path','Đường men chân đồi',oval('mountain',50,33,44,29),path('trail',7,0,78,50,75,100,78)],
+ ]),
+ ...pieceGroup('Đảo',[
+  ['island-small','Đảo nhỏ giữa biển',box('sea',0,0,100,100),oval('sand',50,50,31,30)],
+  ['island-forest','Đảo rừng',box('sea',0,0,100,100),oval('sand',50,50,42,40),forest(50,50,24,22)],
+  ['island-cove','Đảo có vịnh',box('sea',0,0,100,100),oval('sand',48,50,46,43),oval('sea',88,51,29,18)],
+ ]),
 ];
 
 const byId=list=>new Map(list.map(item=>[item.id,item]));
