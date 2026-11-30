@@ -1,6 +1,6 @@
 import {miniatureHouseHeadroom} from './miniatureHouse.js';
 import {drawSurfaceTerrain,surfaceTerrainTile,tunnelSurfaceWalls} from './surfaceContours.js';
-import {drawOutlineWater,drawOutlineHills} from './outlineWater.js';
+import {drawOutlineWater,drawRaisedHills} from './outlineWater.js';
 import {campaignStart,mapLinkLanding} from './mapLinks2d.js';
 import {bridgeHeight,bridgeRails,drawSettlementBridge,pickBridge} from './settlementBridge.js';
 import {tiledDepth} from './tiledScene.js';
@@ -427,7 +427,7 @@ export function play2D(o){
       for(const q of SL){const X=pX(q.x,q.y),Y=pY(q.x,q.y);if(X>w||X<-cw||Y>h||Y<-2*cw)continue;const sh=sheets[q.sid];if(sh&&sh.A)tileAng(cx,sh.A,q.idx,X,Y,cw);}
       if(geo)cx.restore();
       drawOutlineWater(cx,CF.outline?.waterZones,(x,y)=>[pX(x,y),pY(x,y)]);
-      drawOutlineHills(cx,CF.outline?.hillZones,(x,y)=>[pX(x,y),pY(x,y)]);}
+      drawRaisedHills(cx,CF.outline?.hillRegions||CF.outline?.hillZones?.map(loops=>({loops,height:4})),(x,y)=>[pX(x,y),pY(x,y)],s*.44);}
     else if(ISO){const hw=s*.75,hh=s*.375,ox0=w/2-(CEN.x-CEN.y)*hw,oy0=h/2-(CEN.x+CEN.y)*hh;pX=(x,y)=>ox0+(x-y)*hw;pY=(x,y)=>oy0+(x+y)*hh;VIEW={iso:1,ox0,oy0,hw,hh};if(geo){stoneBackdrop(cx,w,h,dungeon);drawFloorSlab(cx,geo,(x,y)=>[pX(x,y),pY(x,y)],s*.75);cx.save();clipOutline(cx,geo,(x,y)=>[pX(x,y),pY(x,y)]);}else{cx.fillStyle='#1b2a1f';cx.fillRect(0,0,w,h);}
       if(CF.outline?.surface)drawSurfaceTerrain(cx,W,H,CF.outline.surface,(x,y)=>[pX(x,y),pY(x,y)],{sheets,materials:CF.outline.surfaceMaterials});
       if(gnd){cx.save();cx.transform(hw/CQ,hh/CQ,-hw/CQ,hh/CQ,ox0,oy0);cx.drawImage(gnd,0,0);cx.restore();}
@@ -435,7 +435,7 @@ export function play2D(o){
       {const wc=SL.filter(q=>q.f&4);if(wc.length)shore(cx,wc,(x,y)=>[pX(x,y),pY(x,y)],hw);}
       if(geo)cx.restore();
       drawOutlineWater(cx,CF.outline?.waterZones,(x,y)=>[pX(x,y),pY(x,y)]);
-      drawOutlineHills(cx,CF.outline?.hillZones,(x,y)=>[pX(x,y),pY(x,y)]);}
+      drawRaisedHills(cx,CF.outline?.hillRegions||CF.outline?.hillZones?.map(loops=>({loops,height:4})),(x,y)=>[pX(x,y),pY(x,y)],s*.44);}
     else{VIEW={ox,oy,s};if(SIDE){const gr=cx.createLinearGradient(0,oy,0,oy+H*s);gr.addColorStop(0,'#5fa8dd');gr.addColorStop(1,'#d6edf8');cx.fillStyle=gr;cx.fillRect(ox,oy,W*s,H*s);}cx.drawImage(base,ox,oy,W*s,H*s);}
     const floorX=ox,floorY=oy;
     const bridgeProject=ISO?(x,y)=>[pX(x,y),pY(x,y)]:(x,y)=>[floorX+x*s,floorY+y*s];
