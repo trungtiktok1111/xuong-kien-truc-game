@@ -38,6 +38,19 @@ test('independent surface patches can add new water and reopen a crossing',()=>{
  assert.ok(open.blocked.every(n=>!n));
 });
 
+test('new diamond starts as walkable road and a shaped lake only blocks its own area',()=>{
+ const base=newSurface('blank'),w=80,h=64;
+ assert.equal(base.baseKind,'main');assert.equal(base.smoothWater,true);
+ const road=planSurface(w,h,base);
+ assert.ok(road.tiles.every(tile=>tile===K.main));
+ assert.ok(road.blocked.every(value=>value===0));
+ const lake=planSurface(w,h,{...base,patches:[{bounds:[20,12,50,45],shapes:[{kind:'lake',oval:[50,50,50,50]}]}]});
+ assert.equal(lake.tiles[28*w+35],K.lake);
+ assert.equal(lake.blocked[28*w+35],1);
+ assert.equal(lake.tiles[28*w+10],K.main);
+ assert.equal(lake.blocked[28*w+10],0);
+});
+
 test('every named surface layout has unique repeatable terrain and no authored start or goal',()=>{
  const signatures=new Set();
  for(const level of surfaceLevels.filter(level=>level.group!=='Đường hầm')){
@@ -51,10 +64,10 @@ test('every named surface layout has unique repeatable terrain and no authored s
   assert.ok(!signatures.has(signature),level.name);
   signatures.add(signature);
  }
- assert.equal(signatures.size,25);
+ assert.equal(signatures.size,15);
  assert.equal(new Set(surfacePieces.map(item=>item.id)).size,surfacePieces.length);
- assert.equal(surfacePieces.filter(piece=>piece.group!=='Đường hầm').length,39);
- assert.ok(surfacePieces.every(piece=>piece.shapes.every(shape=>shape.kind===piece.terrain)));
+ assert.equal(surfacePieces.filter(piece=>piece.group!=='Đường hầm').length,27);
+ assert.ok(surfacePieces.filter(piece=>!piece.geometry).every(piece=>piece.shapes.every(shape=>shape.kind===piece.terrain)));
 });
 
 test('tunnel paths remain reusable over a full diamond and the outside of dungeon samples is black and blocked',()=>{
@@ -66,7 +79,7 @@ test('tunnel paths remain reusable over a full diamond and the outside of dungeo
  assert.ok(plan.tiles.includes(K.dungeon));
  assert.ok(plan.blocked.some(Boolean));
  for(const base of ['forest','mountain','sea','plain']){
-  const terrain=surfaceLevels.find(level=>level.id==='terrain-'+base+'-full');
+  const terrain=surfaceLevelById.get('terrain-'+base+'-full');
   const combined=planSurface(terrain.w,terrain.h,{...surfaceFromLevel(terrain),patches:[{piece:path.id,bounds:[0,0,terrain.w,terrain.h]}]});
   assert.ok(combined.tiles.includes(K.trail),base);
   assert.ok(Array.from(combined.tiles).some((kind,i)=>kind===K.trail&&!combined.blocked[i]),base);
@@ -78,7 +91,7 @@ test('a quarter turn rotates a shaped stamp and the sea requires a dedicated bri
  const stamp=(piece,turn=0)=>({piece,bounds,turn});
  const at=(patches,x,y)=>planSurface(20,20,{...base,patches}).tiles[y*20+x];
  assert.equal(at([stamp('river-bend')],10,1),K.river);
- assert.equal(at([stamp('river-bend')],1,9),K.plain);
+ assert.equal(at([stamp('river-bend')],1,9),K.main);
  assert.equal(at([stamp('river-bend',1)],18,10),K.river);
  assert.equal(at([stamp('island')],10,10),K.plain);
  assert.equal(at([stamp('island')],4,10),K.lake);
