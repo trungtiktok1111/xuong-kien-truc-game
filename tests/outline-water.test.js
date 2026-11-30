@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills} from '../src/outlineWater.js';
+import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight} from '../src/outlineWater.js';
 import {rasterOutline} from '../src/mapCollision.js';
 
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
@@ -52,4 +52,18 @@ test('đồi núi giữ chân hình và lỗ, đỉnh thu vào theo chiều cao 
  const ctx={save(){},restore(){},beginPath(){},moveTo(x,y){highest=Math.min(highest,y);},lineTo(x,y){highest=Math.min(highest,y);},closePath(){},fill(){},stroke(){}};
  drawRaisedHills(ctx,regions,(x,y)=>[x,y],2);
  assert.ok(highest<-8,'chiều cao làm mặt trên nhô lên trên mặt bằng');
+});
+
+test('đỉnh cao nhất thu thành mũi nhọn, chiều cao vượt thang cũ',()=>{
+ const shape=[rect(0,0,12,12)];
+ const top=hillContours(shape,48)[2][0];
+ assert.equal(hillHeight(100),48);
+ assert.ok(Math.hypot(top[0][0]-top[1][0],top[0][1]-top[1][1])<.15);
+ assert.deepEqual(hillContours(shape,48)[0],shape);
+});
+
+test('đoạn tường nằm trong vùng núi bị ẩn, ngoài vùng vẫn giữ',()=>{
+ const zones=[[rect(0,0,5,5)]];
+ assert.equal(hillCoversWall({a:[2,0],b:[3,0],inward:[0,1]},zones),true);
+ assert.equal(hillCoversWall({a:[7,0],b:[8,0],inward:[0,1]},zones),false);
 });
