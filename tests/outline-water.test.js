@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rasterWater,waterZonesFromPieces,hillZonesFromPieces} from '../src/outlineWater.js';
+import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills} from '../src/outlineWater.js';
 import {rasterOutline} from '../src/mapCollision.js';
 
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
@@ -37,4 +37,19 @@ test('đồi núi là vùng riêng, đặt được trên lỗ khoét và ngoài
  assert.equal(hills[2*8+2],1);
  assert.equal(floor[6*8+6],0);
  assert.equal(hills[6*8+6],1);
+});
+
+test('đồi núi giữ chân hình và lỗ, đỉnh thu vào theo chiều cao riêng',()=>{
+ const outer=rect(0,0,10,10),hole=rect(3,3,7,7);
+ const [base,middle,top]=hillContours([outer,hole]);
+ assert.deepEqual(base,[outer,hole]);
+ assert.ok(middle[0][0][0]>outer[0][0]);
+ assert.ok(top[0][0][0]>middle[0][0][0]);
+ assert.ok(top[1][0][0]<hole[0][0]);
+ const regions=hillRegionsFromPieces([{operation:'hill',loops:[outer,hole],height:7}]);
+ assert.equal(regions[0].height,7);
+ let highest=Infinity;
+ const ctx={save(){},restore(){},beginPath(){},moveTo(x,y){highest=Math.min(highest,y);},lineTo(x,y){highest=Math.min(highest,y);},closePath(){},fill(){},stroke(){}};
+ drawRaisedHills(ctx,regions,(x,y)=>[x,y],2);
+ assert.ok(highest<-8,'chiều cao làm mặt trên nhô lên trên mặt bằng');
 });
