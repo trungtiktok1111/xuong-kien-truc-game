@@ -29,7 +29,7 @@ function smoothShape(ctx,shape){
  ctx.moveTo(xy[0],xy[1]);for(let i=2;i<xy.length;i+=2)ctx.lineTo(xy[i],xy[i+1]);
  return true;
 }
-function smoothWater(ctx,w,h,spec,geo,palette,uploaded){
+function smoothSurfaceShapes(ctx,w,h,spec,geo,palette,uploaded,tunnel,sketch){
  const layout=surfaceLevelById.get(spec.layout);
  const stamps=[...(layout?[{shapes:layout.shapes,bounds:[0,0,w,h]}]:[]),...(spec.patches||[])];
  for(const patch of stamps){
@@ -44,6 +44,23 @@ function smoothWater(ctx,w,h,spec,geo,palette,uploaded){
    ctx.fillStyle=uploaded(shape.kind)||palette[kind];ctx.strokeStyle=ctx.fillStyle;
    const line=smoothShape(ctx,shape);
    if(line){ctx.lineWidth=shape.width||8;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();}
+   else{ctx.fill('evenodd');ctx.lineWidth=.15;ctx.stroke();}
+  }
+  ctx.restore();
+ }
+ // Reuse the authored tunnel geometry above the water. The tile plan remains
+ // responsible for collision, while this path supplies the smooth visible bank.
+ for(const patch of stamps){
+  const piece=surfacePieceById.get(patch.piece),shapes=patch.shapes||piece?.shapes||[];
+  const [a,b,c,d]=patch.bounds||[0,0,w,h];if(c<=a||d<=b)continue;
+  ctx.save();ctx.translate(a,b);ctx.scale((c-a)/100,(d-b)/100);
+  ctx.translate(50,50);ctx.rotate((patch.turn||0)*Math.PI/2);ctx.translate(-50,-50);
+  for(const shape of shapes){
+   if(!isRoute(K[shape.kind])&&shape.kind!=='dungeon')continue;
+   ctx.fillStyle=uploaded(shape.kind)||(!sketch&&tunnelPattern(ctx,geo,tunnel,1))||palette[K[shape.kind]];
+   ctx.strokeStyle=ctx.fillStyle;
+   const line=smoothShape(ctx,shape);
+   if(line){ctx.lineWidth=shape.width||5;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();}
    else{ctx.fill('evenodd');ctx.lineWidth=.15;ctx.stroke();}
   }
   ctx.restore();
@@ -213,10 +230,11 @@ function paintTerrain(ctx,w,h,spec,project,{sheets=[],materials=[],sketch=spec.f
  ctx.save();ctx.transform(a-x,b-y,c-x,d-y,x,y);
  ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
  const palette=sketch?sketchColors:surfaceTypes.map(type=>type[2]);
- ctx.fillStyle=palette[K.plain];ctx.fillRect(0,0,w,h);
+ ctx.fillStyle=spec.smoothWater?palette[K[spec.baseKind]??K.main]:palette[K.plain];ctx.fillRect(0,0,w,h);
  // Overlap neighboring colors by a fraction of the detail grid to close antialiasing seams.
  const order=[K.plain,...surfaceTypes.map((_,i)=>i).filter(i=>i!==K.plain)];
  for(const kind of order){
+  if(spec.smoothWater)continue;
   if(spec.smoothWater&&waterKinds.has(surfaceTypes[kind][0]))continue;
   const loops=geo.loops[kind];
   if(!loops.length)continue;
@@ -237,9 +255,9 @@ function paintTerrain(ctx,w,h,spec,project,{sheets=[],materials=[],sketch=spec.f
   }
   ctx.restore();
  }
- if(spec.smoothWater)smoothWater(ctx,w,h,spec,geo,palette,kind=>{
+ if(spec.smoothWater)smoothSurfaceShapes(ctx,w,h,spec,geo,palette,kind=>{
   const url=spec.textureByKind?.[kind];return url&&uploadedPattern(ctx,geo,url,1);
- });
+ },tunnel,sketch);
  ctx.restore();
 }
 
