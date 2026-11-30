@@ -1,6 +1,7 @@
 import {baseAnchorPicker} from './baseAnchors.js';
 import {directionalPanel} from './directionalPanel.js';
 import {drawSurfaceTerrain,SURFACE_SHEET} from './surfaceContours.js';
+import {waterZonesFromPieces,drawOutlineWater} from './outlineWater.js';
 import {surfaceLevels,surfaceLevelById,surfacePieces} from './surfaceLibrary.js';
 import {diamondOutline,newSurface,planSurface,surfaceFromLevel,surfaceTypes,surfaceWater} from './surfaceTerrain.js';
 import {WALL_THICKNESS,WALL_MIN_THICKNESS,WALL_MAX_THICKNESS,outlineWallRuns,outlineWallSections} from './wall2d.js';
@@ -122,6 +123,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  function rebuildPieces(){
   let result=baseLoops;
   for(const piece of pieces){
+   if(piece.operation==='water')continue;
    result=combineOutline(result,piece.loops,piece.operation);
   }
   loops=cropOutline(result,[0,0],[W,H]);
@@ -184,7 +186,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  const B=(t,f)=>el('button',{class:'b',type:'button',onclick:f},t);
  const clamp=(x,y)=>[round(Math.max(0,Math.min(W,x))),round(Math.max(0,Math.min(H,y)))];
  const operation=el('select',{'aria-label':'Cách đặt hình'},
-  el('option',{value:'add'},'Thêm sàn'),el('option',{value:'cut'},'Khoét lỗ'),el('option',{value:'replace'},'Thay bản nháp'));
+  el('option',{value:'add'},'Thêm sàn'),el('option',{value:'cut'},'Khoét lỗ'),el('option',{value:'water'},'Mặt nước'),el('option',{value:'replace'},'Thay bản nháp'));
  const snap=el('input',{type:'checkbox'});
  const scale=el('select',{'aria-label':'Kích thước mẫu'},el('option',{value:'0.9'},'Lớn'),
   el('option',{value:'0.65'},'Vừa'),el('option',{value:'0.4'},'Nhỏ'),
@@ -282,6 +284,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   c.beginPath();
   for(const loop of loops){points(loop);c.closePath();}
   c.fillStyle=levelDraft?.color||map.cfg.outline?.color||'#607c75';c.fill('evenodd');
+  c.save();c.clip('evenodd');drawOutlineWater(c,waterZonesFromPieces(pieces),(x,y)=>[xp(x),yp(y)]);c.restore();
   if(pieces.length&&baseLoops[picked]){
    c.beginPath();points(baseLoops[picked]);c.closePath();c.strokeStyle='#f5c86e';c.lineWidth=2;c.stroke();
    for(const [x,y] of baseLoops[picked]){c.fillStyle='#ffda91';c.fillRect(xp(x)-1.5,yp(y)-1.5,3,3);}
@@ -498,18 +501,19 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  }
  function add(shape,choice=operation.value,keep=false,stamp=[],name){
   try{
-   const next=(choice==='replace'?shape:combineOutline(loops,shape,choice))
+   const next=(choice==='water'?loops:choice==='replace'?shape:combineOutline(loops,shape,choice))
     .map(loop=>loop.map(([x,y])=>clamp(x,y)));
    if(!validOutline(next,W,H))throw Error('Hình quá phức tạp hoặc vượt khung.');
-   if(!name&&!stamp.length&&JSON.stringify(loops)===JSON.stringify(next)){toast('Hình nằm ngoài vùng cần sửa hoặc sàn đã phủ khu này.');select('select');return;}
+   if(choice==='water'&&!shape.length)throw Error('Hình mặt nước trống.');
+   if(choice!=='water'&&!name&&!stamp.length&&JSON.stringify(loops)===JSON.stringify(next)){toast('Hình nằm ngoài vùng cần sửa hoặc sàn đã phủ khu này.');select('select');return;}
    record();
    if(choice==='replace'){pieces=[];baseLoops=copy(next);stamps=[];}
-   else if(!is3D&&(name||pieces.length)){
+   else if(!is3D&&(name||pieces.length||choice==='water')){
     if(!pieces.length)baseLoops=copy(loops);
     const item={id:crypto.randomUUID(),name:name||'Hình vẽ',loops:copy(shape),operation:choice};
     pieces=[...pieces,item];pickedPiece=item.id;
    }
-   loops=next;if(stamp.length)stamps=[...stamps,stamp];
+   loops=next;if(choice!=='water'&&stamp.length)stamps=[...stamps,stamp];
    picked=-1;if(keep)draw();else select('select');
   }catch(e){toast(e.message||'Không ghép được hình.');}
  }
@@ -565,8 +569,9 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  function commitPlacement(p){
   const shape=atPosition(p);if(!shape.length){toast('Hình vượt lưới ở góc này. Hãy đổi góc, đổi cỡ hoặc mở rộng lưới.');return;}
   try{
-   const stamp=placement.template?[]:atPosition(p,true);
-   add(shape,placement.template?operation.value:'add',!placement.template,stamp,placement.name);
+   const choice=placement.template||operation.value==='water'?operation.value:'add';
+   const stamp=choice==='water'||placement.template?[]:atPosition(p,true);
+   add(shape,choice,!placement.template,stamp,placement.name);
   }catch(e){toast(e.message);}
  }
  function scanContents(){
@@ -1073,7 +1078,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  }
  const joinMode=el('input',{type:'checkbox'});
  function chooseLevel(level){
-  if(!joinMode.checked||!loops.length){loadLevel(level);return;}
+  if((!joinMode.checked&&operation.value!=='water')||!loops.length){loadLevel(level);return;}
   if(level.w>W||level.h>H){toast('Mẫu lớn hơn lưới. Hãy tăng kích thước lưới trước khi đặt.');return;}
   select('select');placement={name:level.name,loops:copy(level.loops),origin:[level.w/2,level.h/2],sheets:[],cells:new Map()};
   angle.value=0;refreshPreview();
@@ -1244,6 +1249,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   actionStatus.classList.toggle('is-error',isError);
  }
  const outlineData=()=>({loops:surface?diamondOutline(W,H):copy(loops),surface:surface||undefined,front:surface?.preserveTunnelArt?0:+front.value,rear:surface?.preserveTunnelArt?0:+rear.value,thickness:+thickness.value,floorThickness:slabDepth(),propEdits:structuredClone(propEdits),
+  waterZones:!surface?copy(waterZonesFromPieces(pieces)):undefined,
   planPieces:!surface&&pieces.length?{base:copy(baseLoops),items:copy(pieces)}:undefined,
   areas:((levelDraft?levelDraft.areas:map.cfg.outline?.areas)||[]).map(([n,x,y])=>[n,x-origin[0],y-origin[1]]),
   color:levelDraft?.color||map.cfg.outline?.color,
