@@ -429,7 +429,7 @@ export function play2D(o){
       for(const q of SL){const X=pX(q.x,q.y),Y=pY(q.x,q.y);if(X>w||X<-cw||Y>h||Y<-2*cw)continue;const sh=sheets[q.sid];if(sh&&sh.A)tileAng(cx,sh.A,q.idx,X,Y,cw);}
       if(geo)cx.restore();
       drawOutlineWater(cx,CF.outline?.waterZones,(x,y)=>[pX(x,y),pY(x,y)]);
-      drawRaisedHills(cx,CF.outline?.hillRegions||CF.outline?.hillZones?.map(loops=>({loops,height:4})),(x,y)=>[pX(x,y),pY(x,y)],s*.44);}
+      }
     else if(ISO){const hw=s*.75,hh=s*.375,ox0=w/2-(CEN.x-CEN.y)*hw,oy0=h/2-(CEN.x+CEN.y)*hh;pX=(x,y)=>ox0+(x-y)*hw;pY=(x,y)=>oy0+(x+y)*hh;VIEW={iso:1,ox0,oy0,hw,hh};if(geo){stoneBackdrop(cx,w,h,dungeon);drawFloorSlab(cx,visibleGeo,(x,y)=>[pX(x,y),pY(x,y)],s*.75);cx.save();clipOutline(cx,geo,(x,y)=>[pX(x,y),pY(x,y)]);}else{cx.fillStyle='#1b2a1f';cx.fillRect(0,0,w,h);}
       if(CF.outline?.surface)drawSurfaceTerrain(cx,W,H,CF.outline.surface,(x,y)=>[pX(x,y),pY(x,y)],{sheets,materials:CF.outline.surfaceMaterials});
       if(gnd){cx.save();cx.transform(hw/CQ,hh/CQ,-hw/CQ,hh/CQ,ox0,oy0);cx.drawImage(gnd,0,0);cx.restore();}
@@ -437,7 +437,7 @@ export function play2D(o){
       {const wc=SL.filter(q=>q.f&4);if(wc.length)shore(cx,wc,(x,y)=>[pX(x,y),pY(x,y)],hw);}
       if(geo)cx.restore();
       drawOutlineWater(cx,CF.outline?.waterZones,(x,y)=>[pX(x,y),pY(x,y)]);
-      drawRaisedHills(cx,CF.outline?.hillRegions||CF.outline?.hillZones?.map(loops=>({loops,height:4})),(x,y)=>[pX(x,y),pY(x,y)],s*.44);}
+      }
     else{VIEW={ox,oy,s};if(SIDE){const gr=cx.createLinearGradient(0,oy,0,oy+H*s);gr.addColorStop(0,'#5fa8dd');gr.addColorStop(1,'#d6edf8');cx.fillStyle=gr;cx.fillRect(ox,oy,W*s,H*s);}cx.drawImage(base,ox,oy,W*s,H*s);}
     const floorX=ox,floorY=oy;
     const bridgeProject=ISO?(x,y)=>[pX(x,y),pY(x,y)]:(x,y)=>[floorX+x*s,floorY+y*s];
@@ -449,9 +449,10 @@ export function play2D(o){
        Quy tắc isometric: đứng ngoài khung ở phía gần camera (x>=x1 hoặc y>=y1) thì vẽ SAU nhà; ở phía xa (x<=x0 hoặc y<=y0) thì vẽ TRƯỚC. */
     const RC=ISO?DCL.filter(d=>!d.flat&&d.zb).map(d=>{const z=d.zb,x0=d.x+1+z[0],y0=d.y+1+z[1];return {x0,y0,x1:x0+z[2],y1:y0+z[3],K:d.x+d.y+2};}):[];
     const kk=(x,y)=>{let k=ANG?y:x+y;if(ANG||!RC.length)return k;for(const r of RC){if(x<r.x0-2||x>r.x1+2||y<r.y0-2||y>r.y1+2)continue;const fr=x>=r.x1||y>=r.y1,bh=x<=r.x0||y<=r.y0;if(fr&&!bh)k=Math.max(k,r.K+.001);else if(bh&&!fr)k=Math.min(k,r.K-.001);}return k;};
-    const builtWalls=[...builtWallFaces(DCL,ANG||!ISO),...DCL.flatMap(e=>gateWalls(e,ANG||!ISO))].map(wall=>({wall,k:wall.k,y:(wall.a[1]+wall.b[1])/2}));
+    const builtWalls=[...builtWallFaces(DCL,ANG||!ISO),...DCL.flatMap(e=>gateWalls(e,ANG||!ISO))].filter(wall=>!hillCoversWall(wall,hillZones)).map(wall=>({wall,k:wall.k,y:(wall.a[1]+wall.b[1])/2}));
     const tunnelGeo=ISO&&CF.outline?.surface?tunnelSurfaceWalls(W,H,CF.outline.surface,ANG,!!CF.outlineTemplate):null;
-    const ents=[...builtWalls,...(visibleGeo?visibleGeo.walls.map(wall=>({wall,k:wall.k})):[]),...(tunnelGeo?tunnelGeo.walls.map(wall=>({wall,k:wall.k,geometry:tunnelGeo})):[]),{y:P.y,x:P.x,p:1,k:kk(P.x,P.y)},...E.map(e=>({y:e.y,x:e.x,e,k:kk(e.x,e.y)})),...NP.map(n=>({y:n.y,x:n.x,n,k:kk(n.x,n.y)})),...CH.map(c=>({y:c.y,x:c.x,c,k:kk(c.x,c.y)})),...(GL?[{y:GL.y,x:GL.x,g:GL,k:kk(GL.x,GL.y)}]:[]),...(ISO?GR.map(g=>({y:g.yb,x:g.xc,grp:g})):[]),...DCL.filter(d=>!d.wallLine&&!coverSet.has(d)).map(d=>({y:d.flat?-1e4+d.y:d.y,x:d.flat?-1e4+d.x:d.x+1,dc:d,k:d.tiledLayer!==undefined?tiledDepth(d,W,H,ANG):d.placedProp?(ANG?d.y+1:d.x+d.y+2):ANG?(d.flat?-1e4+d.y:depthAng(d)):undefined}))].sort(ISO?((a,b)=>(a.k!=null?a.k:a.x+a.y)-(b.k!=null?b.k:b.x+b.y)):((a,b)=>a.y-b.y));
+    const raisedHills=ISO?(CF.outline?.hillRegions||CF.outline?.hillZones?.map(loops=>({loops,height:4}))||[]):[];
+    const ents=[...builtWalls,...(visibleGeo?visibleGeo.walls.map(wall=>({wall,k:wall.k})):[]),...(tunnelGeo?tunnelGeo.walls.filter(wall=>!hillCoversWall(wall,hillZones)).map(wall=>({wall,k:wall.k,geometry:tunnelGeo})):[]),...raisedHills.map(hill=>({hill,k:hill.loops.flat().reduce((max,[x,y])=>Math.max(max,ANG?y:x+y),-Infinity)})),{y:P.y,x:P.x,p:1,k:kk(P.x,P.y)},...E.map(e=>({y:e.y,x:e.x,e,k:kk(e.x,e.y)})),...NP.map(n=>({y:n.y,x:n.x,n,k:kk(n.x,n.y)})),...CH.map(c=>({y:c.y,x:c.x,c,k:kk(c.x,c.y)})),...(GL?[{y:GL.y,x:GL.x,g:GL,k:kk(GL.x,GL.y)}]:[]),...(ISO?GR.map(g=>({y:g.yb,x:g.xc,grp:g})):[]),...DCL.filter(d=>!d.wallLine&&!coverSet.has(d)).map(d=>({y:d.flat?-1e4+d.y:d.y,x:d.flat?-1e4+d.x:d.x+1,dc:d,k:d.tiledLayer!==undefined?tiledDepth(d,W,H,ANG):d.placedProp?(ANG?d.y+1:d.x+d.y+2):ANG?(d.flat?-1e4+d.y:depthAng(d)):undefined}))].sort(ISO?((a,b)=>(a.k!=null?a.k:a.x+a.y)-(b.k!=null?b.k:b.x+b.y)):((a,b)=>a.y-b.y));
     const ox1=ox,oy1=oy,TC=[];
     const grounded=!!geo;
     function actorShadow(q){
@@ -469,7 +470,7 @@ export function play2D(o){
       const scale=visual*(CF.outline?.surface?top*.75/Math.max(.05,extent):1);
       const x=ox+q.x*s;cx.translate(x,foot);cx.scale(scale,scale);cx.translate(-x,-foot);
     };
-    for(const n of ents){if(n.wall){stoneWall(cx,n.wall,ISO?(x,y)=>[pX(x,y),pY(x,y)]:(x,y)=>[ox1+x*s,oy1+y*s],ISO?s*.75:s,w,h,n.geometry||geo,wallImage,sheets);continue;}if(n.dc){const d=n.dc,sh=d.tile&&sheets[d.tile.sid];
+    for(const n of ents){if(n.hill){drawRaisedHills(cx,[n.hill],(x,y)=>[pX(x,y),pY(x,y)],s*.44);continue;}if(n.wall){stoneWall(cx,n.wall,ISO?(x,y)=>[pX(x,y),pY(x,y)]:(x,y)=>[ox1+x*s,oy1+y*s],ISO?s*.75:s,w,h,n.geometry||geo,wallImage,sheets);continue;}if(n.dc){const d=n.dc,sh=d.tile&&sheets[d.tile.sid];
       if(d.placedProp){
         const project=ISO?(x,y)=>[pX(x,y),pY(x,y)]:(x,y)=>[ox1+x*s,oy1+y*s];
         drawPlacedProp(cx,d,sh,placedPropFrame(d,project,s,ANG?'angle':ISO?'iso':'top'));
