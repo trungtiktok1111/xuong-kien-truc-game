@@ -206,17 +206,19 @@ export function init2D(root,A){
     if(!AG){const wc=B.SL.filter(q=>(dec(q.v).f&4));if(wc.length)shore(cx,wc,(x,y)=>g2s(x,y),S);}
     if(geo)cx.restore();
     if(vis[0])drawOutlineWater(cx,M.cfg.outline?.waterZones,g2s);
-    if(vis[0])drawRaisedHills(cx,M.cfg.outline?.hillRegions||M.cfg.outline?.hillZones?.map(loops=>({loops,height:4})),g2s,S*.44);
+    const raisedHills=M.cfg.outline?.hillRegions||M.cfg.outline?.hillZones?.map(loops=>({loops,height:4}))||[];
     const bridge=M.cfg.settlement?.plan?.bridge;
     if(vis[2])drawSettlementBridge(cx,bridge,g2s,S);
     const tunnelGeo=vis[2]&&M.cfg.outline?.surface?tunnelSurfaceWalls(M.w,M.h,M.cfg.outline.surface,AG,!!M.cfg.outlineTemplate):null;
     const items=visibleGeo&&vis[2]?visibleGeo.walls.map(wall=>({k:wall.k,wall})):[];
-    if(tunnelGeo)for(const wall of tunnelGeo.walls)items.push({k:wall.k,wall,geometry:tunnelGeo});
-    if(vis[2])for(const wall of builtWallFaces(renderWallEnts(),AG))items.push({k:wall.k,wall});
+    if(tunnelGeo)for(const wall of tunnelGeo.walls)if(!hillCoversWall(wall,hillZones))items.push({k:wall.k,wall,geometry:tunnelGeo});
+    if(vis[2])for(const wall of builtWallFaces(renderWallEnts(),AG))if(!hillCoversWall(wall,hillZones))items.push({k:wall.k,wall});
+    if(vis[0])for(const hill of raisedHills)items.push({k:hill.loops.flat().reduce((max,[x,y])=>Math.max(max,AG?y:x+y),-Infinity),hill});
     for(const g of B.GR)items.push({k:AG?g.yb:g.yb+g.xc,g});
-    for(const e of M.ents){if(e.wallLine||(e.t==='deco'&&!vis[sceneEntityLayer(e)]))continue;for(const wall of gateWalls(e,AG))items.push({k:wall.k,wall});items.push({k:e.tiledLayer===undefined?(e.placedProp?(AG?e.y+1:e.x+e.y+2):AG?(e.t==='deco'?(e.flat?-1e4+e.y:depthAng(e)):e.y+.5):(e.t==='deco'?(e.flat?-1e4+e.x+e.y:e.x+e.y+1):e.x+e.y+1)):tiledDepth(e,M.w,M.h,AG),e});}
+    for(const e of M.ents){if(e.wallLine||(e.t==='deco'&&!vis[sceneEntityLayer(e)]))continue;for(const wall of gateWalls(e,AG))if(!hillCoversWall(wall,hillZones))items.push({k:wall.k,wall});items.push({k:e.tiledLayer===undefined?(e.placedProp?(AG?e.y+1:e.x+e.y+2):AG?(e.t==='deco'?(e.flat?-1e4+e.y:depthAng(e)):e.y+.5):(e.t==='deco'?(e.flat?-1e4+e.x+e.y:e.x+e.y+1):e.x+e.y+1)):tiledDepth(e,M.w,M.h,AG),e});}
     items.sort((a,b)=>a.k-b.k);isoHB=[];const COV=[],roofs=[];const cur=tool==='obj'||tool==='zone';
     for(const it of items){
+      if(it.hill){drawRaisedHills(cx,[it.hill],g2s,S*.44);continue;}
       if(it.wall){stoneWall(cx,it.wall,g2s,S,w,h,it.geometry||geo,wallImage,sheets);continue;}
       if(it.g){const g=it.g,k2=sc*.95/B.CQ,wp=AG?g.c.width*2*S/B.CQ:g.c.width*k2,hp=AG?g.c.height*2*S*ANG_R/B.CQ:g.c.height*k2,p=g2s(g.xc,g.yb);cx.imageSmoothingEnabled=true;cx.drawImage(g.c,p[0]-wp/2,p[1]-hp,wp,hp);cx.imageSmoothingEnabled=false;continue;}
       const e=it.e,sel=e.id===selId;
