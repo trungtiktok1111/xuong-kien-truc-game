@@ -3350,7 +3350,6 @@ export function init2D(root,A){
       m.cfg.win='explore';
     }
     if(MAPS[curMap]?.cfg?.outline)M=clone(MAPS[curMap]);
-    void save();
     stamp={w:1,h:1,multi:false,tiles:[0]};if(desktop())act=0;draw();
     // Optional network packs must not delay the first usable map.
     void (async()=>{
