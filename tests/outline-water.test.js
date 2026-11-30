@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop} from '../src/outlineWater.js';
+import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,fullCollisionTile} from '../src/outlineWater.js';
 import {rasterOutline} from '../src/mapCollision.js';
 
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
@@ -77,4 +77,20 @@ test('chân núi phủ kín mặt nước và các tầng dùng đường biên 
  const ctx={save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(rule){fills.push({rule,color:this.fillStyle});},stroke(){}};
  drawRaisedHills(ctx,[{loops:[original],height:12}],(x,y)=>[x,y],1);
  assert.deepEqual(fills[0],{rule:'evenodd',color:'#4d563c'});
+});
+
+test('lớp va chạm dùng đường bao vùng nước và núi thay cho răng cưa ô lưới',()=>{
+ const water=rect(0,0,2,2),hill=rect(3,0,5,2);
+ const mask=collisionOverlayMask({waterZones:[[water]],hillRegions:[{loops:[hill],height:8}]},6,3);
+ assert.equal(mask[0],1);
+ assert.equal(mask[3],1);
+ assert.equal(mask[2],0);
+ const commands=[];
+ const ctx={save(){},restore(){},beginPath(){},moveTo(x,y){commands.push(['move',x,y]);},lineTo(x,y){commands.push(['line',x,y]);},closePath(){},fill(rule){commands.push(['fill',rule]);},stroke(){}};
+ drawRegionCollision(ctx,[[water,rect(.5,.5,1,1)]],(x,y)=>[x,y]);
+ assert.deepEqual(commands.filter(cmd=>cmd[0]==='fill'),[['fill','evenodd']]);
+ assert.equal(commands.filter(cmd=>cmd[0]==='move').length,2,'lỗ trong vùng không bị tô kín');
+ const floor={fits:(x,y)=>x+y<2};
+ assert.equal(fullCollisionTile(floor,0,0),true);
+ assert.equal(fullCollisionTile(floor,1,0),false,'ô cắt qua mép sàn phải nhường đường bao chính xác');
 });
