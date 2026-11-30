@@ -1,6 +1,6 @@
 import {baseAnchorPicker} from './baseAnchors.js';
 import {directionalPanel} from './directionalPanel.js';
-import {drawSurfaceTerrain} from './surfaceContours.js';
+import {drawSurfaceTerrain,SURFACE_SHEET} from './surfaceContours.js';
 import {surfaceLevels,surfaceLevelById,surfacePieces} from './surfaceLibrary.js';
 import {diamondOutline,newSurface,planSurface,surfaceFromLevel,surfaceTypes,surfaceWater} from './surfaceTerrain.js';
 import {WALL_THICKNESS,WALL_MIN_THICKNESS,WALL_MAX_THICKNESS,outlineWallRuns} from './wall2d.js';
@@ -105,10 +105,14 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  const isTunnelTemplate=map.cfg.outlineTemplate==='da-xoay-goc'||outlineLevels.some(level=>level.id===map.cfg.outlineTemplate&&
   ['Hầm ngục','Bố cục phức tạp'].includes(level.group));
  const savedTunnel=isTunnelTemplate&&original.length?{
-  ...newSurface('blank'),baseKind:'void',patches:[{bounds:[0,0,W,H],
+  ...newSurface('blank'),baseKind:'void',preserveTunnelArt:true,patches:[{bounds:[0,0,W,H],
    shapes:[{kind:'dungeon',loops:original.map(loop=>loop.map(([x,y])=>[x*100/W,y*100/H]))}]}]
  }:null;
  let surface=is3D?null:structuredClone(map.cfg.outline?.surface||savedTunnel||surfaceFromLevel(surfaceLevels[0]));
+ if(surface&&isTunnelTemplate&&surface.baseKind==='void')surface.preserveTunnelArt=true;
+ const tunnelSample=map.cfg.outlineTemplate==='da-xoay-goc'?editor.builtinOutlineSample():null;
+ const tunnelSampleImage=tunnelSample?new Image():null;
+ if(tunnelSampleImage){tunnelSampleImage.onload=()=>draw();tunnelSampleImage.src=tunnelSample.sheets[4].url;}
  let drawnSurface=null,armedSurfacePiece=null,surfaceTurn=0;
  let loops=surface?diamondOutline(W,H):copy(original),stamps=[],pending=[],mode='select',picked=-1,drag=null;
  const savedPieces=is3D?null:map.cfg.outline?.planPieces;
@@ -296,6 +300,22 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    if(!drawnSurface||drawnSurface.spec!==surface||drawnSurface.w!==W||drawnSurface.h!==H)
     drawnSurface={spec:surface,w:W,h:H,plan:planSurface(W,H,surface)};
    drawSurfaceTerrain(c,W,H,surface,(x,y)=>[xp(x),yp(y)],{sketch:true});
+   if(surface.preserveTunnelArt&&W===map.w&&H===map.h){
+    const sheets=editor.sheets(),tiles=drawnSurface.plan.tiles;
+    const walk=new Set(['dungeon','trail'].map(kind=>surfaceTypes.findIndex(type=>type[0]===kind)));
+    for(let i=0;i<W*H;i++){
+     if(!walk.has(tiles[i]))continue;
+     const old=map.layers[0][i],raw=old-1,sid=raw>>15,idx=(raw>>3)&4095;
+     const sh=old&&sheets[sid],actual=sh?.img&&sh.name!==SURFACE_SHEET;
+     const sample=tunnelSampleImage?.complete&&tunnelSampleImage.naturalWidth&&tunnelSample?.layers[0][i];
+     const img=actual?sh.img:sample?tunnelSampleImage:null;
+     if(!img)continue;
+     const tile=actual?sh.tw:16,margin=actual?sh.margin||0:0;
+     const cols=actual?sh.cols:Math.floor(img.width/tile);
+     const n=actual?idx:((tunnelSample.layers[0][i]-1)>>3)&4095;
+     c.drawImage(img,n%cols*(tile+margin),Math.floor(n/cols)*(tile+margin),tile,tile,xp(i%W),yp(Math.floor(i/W)),s,s);
+    }
+   }
    if(drag?.surface&&pending.length===2){
     const [[x,y],[u,v]]=pending;
     c.strokeStyle='#ffe3a0';c.lineWidth=2;c.strokeRect(xp(Math.min(x,u)),yp(Math.min(y,v)),Math.abs(u-x)*s,Math.abs(v-y)*s);
@@ -1090,9 +1110,21 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  }
  function loadOutdoorLevel(level){
   if(commitBusy)return;
-  record();pieces=[];pickedPiece=null;propEdits=[];surface={...surfaceFromLevel(level),finish:false};armedSurfacePiece=null;previewAt=null;
+  const source=surface?.preserveTunnelArt?surface:savedTunnel;
+  const module=source?.patches?.find(patch=>patch.shapes?.some(shape=>shape.loops))||
+   (source?.layout&&surfaceLevelById.get(source.layout)?.group==='Đường hầm'?
+    {shapes:surfaceLevelById.get(source.layout).shapes,bounds:[0,0,W,H]}:null);
+  const keepArt=!!module&&!!source?.preserveTunnelArt;
+  const ground=surfaceFromLevel(level);
+  if(keepArt){
+   ground.patches=[{...structuredClone(module),bounds:[0,0,map.w,map.h],
+    shapes:module.shapes.map(shape=>({...structuredClone(shape),kind:level.terrain==='dungeon'?'dungeon':'trail'})),
+    clearWater:true}];
+   ground.preserveTunnelArt=true;
+  }
+  record();pieces=[];pickedPiece=null;propEdits=[];surface={...ground,finish:false};armedSurfacePiece=null;previewAt=null;
   surfaceBrush.value=level.terrain||'plain';
-  W=level.w;H=level.h;loops=diamondOutline(W,H);stamps=[];gates=[];origin=[0,0];levelDraft=null;
+  W=keepArt?map.w:level.w;H=keepArt?map.h:level.h;loops=diamondOutline(W,H);stamps=[];gates=[];origin=[0,0];levelDraft=null;
   front.value=0;rear.value=0;collision.checked=true;picked=-1;
   resetGridView();select('select');
  }
@@ -1175,7 +1207,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   actionStatus.textContent=message;
   actionStatus.classList.toggle('is-error',isError);
  }
- const outlineData=()=>({loops:surface?diamondOutline(W,H):copy(loops),surface:surface||undefined,front:+front.value,rear:+rear.value,thickness:+thickness.value,floorThickness:slabDepth(),propEdits:structuredClone(propEdits),
+ const outlineData=()=>({loops:surface?diamondOutline(W,H):copy(loops),surface:surface||undefined,front:surface?.preserveTunnelArt?0:+front.value,rear:surface?.preserveTunnelArt?0:+rear.value,thickness:+thickness.value,floorThickness:slabDepth(),propEdits:structuredClone(propEdits),
   planPieces:!surface&&pieces.length?{base:copy(baseLoops),items:copy(pieces)}:undefined,
   areas:((levelDraft?levelDraft.areas:map.cfg.outline?.areas)||[]).map(([n,x,y])=>[n,x-origin[0],y-origin[1]]),
   color:levelDraft?.color||map.cfg.outline?.color,
