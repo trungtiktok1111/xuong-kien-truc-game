@@ -8,6 +8,11 @@ export function hillZonesFromPieces(pieces){
  return pieces.filter(piece=>piece.operation==='hill').map(piece=>piece.loops);
 }
 
+export const hillHeight=value=>Math.max(1,Math.min(12,Number(value)||4));
+export function hillRegionsFromPieces(pieces){
+ return pieces.filter(piece=>piece.operation==='hill').map(piece=>({loops:piece.loops,height:hillHeight(piece.height)}));
+}
+
 export function rasterWater(zones,w,h){
  const water=new Uint8Array(w*h);
  for(const loops of zones||[]){
@@ -47,6 +52,68 @@ export function drawOutlineHills(ctx,zones,project){
   }
   ctx.fillStyle='#718269';ctx.fill('evenodd');
   ctx.strokeStyle='#b6ba91';ctx.lineWidth=2;ctx.stroke();
+ }
+ ctx.restore();
+}
+
+function insideLoop([x,y],loop){
+ let inside=false;
+ for(let i=0,j=loop.length-1;i<loop.length;j=i++){
+  const a=loop[i],b=loop[j];
+  if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+ }
+ return inside;
+}
+
+// Preserve the footprint; higher contours retreat toward the centre to form a slope.
+export function hillContours(loops){
+ const holes=loops.map((loop,i)=>loops.reduce((count,other,j)=>count+(i!==j&&insideLoop(loop[0],other)?1:0),0)%2===1);
+ return [1,.88,.72].map(scale=>loops.map((loop,i)=>{
+  const cx=loop.reduce((n,p)=>n+p[0],0)/loop.length,cy=loop.reduce((n,p)=>n+p[1],0)/loop.length;
+  const factor=holes[i]?2-scale:scale;
+  return loop.map(([x,y])=>[cx+(x-cx)*factor,cy+(y-cy)*factor]);
+ }));
+}
+
+export function drawRaisedHills(ctx,regions,project,unit){
+ if(!regions?.length||!unit)return;
+ ctx.save();
+ for(const region of regions){
+  const contours=hillContours(region.loops),height=hillHeight(region.height)*unit;
+  const elevations=[0,.48,1];
+  for(let level=0;level<2;level++){
+   const faces=[];
+   for(let ring=0;ring<contours[level].length;ring++){
+    const lower=contours[level][ring],upper=contours[level+1][ring];
+    for(let i=0;i<lower.length;i++){
+     const j=(i+1)%lower.length;
+     const a=project(...lower[i]),b=project(...lower[j]),c=project(...upper[j]),d=project(...upper[i]);
+     const shade=Math.max(-.12,Math.min(.12,(b[0]-a[0])/(Math.hypot(b[0]-a[0],b[1]-a[1])||1)*.12));
+     faces.push({a,b,c,d,depth:(a[1]+b[1])/2,shade});
+    }
+   }
+   faces.sort((a,b)=>a.depth-b.depth);
+   for(const {a,b,c,d,shade} of faces){
+    ctx.beginPath();ctx.moveTo(a[0],a[1]-height*elevations[level]);
+    ctx.lineTo(b[0],b[1]-height*elevations[level]);
+    ctx.lineTo(c[0],c[1]-height*elevations[level+1]);
+    ctx.lineTo(d[0],d[1]-height*elevations[level+1]);ctx.closePath();
+    const light=Math.round((level?40:34)+shade*100);
+    ctx.fillStyle=`hsl(73 17% ${light}%)`;ctx.fill();
+   }
+   const upperLevel=level+1;
+   ctx.beginPath();
+   for(const loop of contours[upperLevel]){
+    if(!loop.length)continue;
+    const first=project(...loop[0]);ctx.moveTo(first[0],first[1]-height*elevations[upperLevel]);
+    for(const point of loop.slice(1)){
+     const p=project(...point);ctx.lineTo(p[0],p[1]-height*elevations[upperLevel]);
+    }
+    ctx.closePath();
+   }
+   ctx.fillStyle=upperLevel===1?'#768065':'#89937a';ctx.fill('evenodd');
+   ctx.strokeStyle=upperLevel===1?'#aab091':'#c5c7a5';ctx.lineWidth=1.2;ctx.stroke();
+  }
  }
  ctx.restore();
 }
