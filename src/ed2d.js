@@ -3825,12 +3825,27 @@ export function init2D(root,A){
     const plan=planSurface(w,h,spec),K=surfaceKinds;
     const sid=await loadBuiltinSheet(outdoorGround??=surfaceSheet(),target);
     const former=previous?planSurface(w,h,previous).blocked:null;
+    // Keep the actual image tiles of a tunnel. Older drafts replaced those tiles
+    // with a synthetic gray sheet; recover the original authored sample when possible.
+    const sample=spec.preserveTunnelArt&&m.cfg.outlineTemplate===DA_XOAY_LEVEL?builtinOutlineSample():null;
+    const sampleSid=sample&&w===sample.w&&h===sample.h?
+      await loadBuiltinSheet(sample.sheets[4],target):null;
+    const originalFloor=spec.preserveTunnelArt?m.layers[0].slice():null;
     for(let i=0;i<plan.tiles.length;i++){
       const x=i%w,y=Math.floor(i/w),kind=plan.tiles[i];
       const v=Math.floor(surfaceHash(x,y,spec.seed)*SURFACE_VARIANTS);
       const axis=plan.tiles[i-1]===K.bridge||plan.tiles[i+1]===K.bridge?4:0;
-      m.layers[0][i]=enc(sid,kind*SURFACE_VARIANTS+v,kind===K.bridge?axis:0);
+      const old=originalFloor?.[i],source=old&&target[dec(old).sid];
+      const keep=spec.preserveTunnelArt&&[K.dungeon,K.trail].includes(kind);
+      m.layers[0][i]=keep&&old&&source?.name!=='Mặt đất · Địa hình và đường'?old:
+        keep&&sampleSid!=null&&sample.layers[0][i]?
+          enc(sampleSid,dec(sample.layers[0][i]).idx,dec(sample.layers[0][i]).f):
+          enc(sid,kind*SURFACE_VARIANTS+v,kind===K.bridge?axis:0);
       m.blk[i]=Number(plan.blocked[i]||!!(former&&m.blk[i]&&!former[i]));
+    }
+    if(sampleSid!=null&&!m.ents.some(e=>e.id==='da-xoay-0')){
+      const propSid=await loadBuiltinSheet(sample.sheets[5],target);
+      m.ents.push(...sample.ents.filter(e=>e.t==='deco').map(e=>({...structuredClone(e),tile:{...e.tile,sid:propSid}})));
     }
     const generated=[];
     if(spec.autoScenery===true&&spec.finish!==false&&plan.trees.length){
@@ -3999,7 +4014,10 @@ export function init2D(root,A){
       fresh.ents.push(...sourcePreset.ents.filter(e=>e.t==='deco'&&(e.wallId?.startsWith('outline:')?
         mountGate(e,outlineSupports(outline),{distance:.015}):mask[index([Math.floor(e.x),Math.floor(e.y)])])));
     }
-    const source=sourcePreset||(level||outline.surface||!useSource?null:origin.some(Boolean)?rebaseOutlineSource(M,w,h,origin):M);
+    const source=sourcePreset||(level||outline.surface&&!outline.surface.preserveTunnelArt||!useSource?null:
+      origin.some(Boolean)?rebaseOutlineSource(M,w,h,origin):M);
+    if(outline.surface?.preserveTunnelArt&&source&&!sourcePreset)
+      fresh.ents.push(...structuredClone(source.ents.filter(e=>e.t==='deco'&&!e.surfaceGenerated)));
     let fill=outlineFill(source,stamps);
     if(level?.theme&&!sourcePreset){
       const style=builtinOutlineSample();
