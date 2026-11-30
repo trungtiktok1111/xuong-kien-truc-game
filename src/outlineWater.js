@@ -22,6 +22,34 @@ export function rasterWater(zones,w,h){
  return water;
 }
 
+// The tile mask is for pathfinding; the debug overlay must use the authored contours.
+export function collisionOverlayMask(outline,w,h){
+ const water=rasterWater(outline?.waterZones,w,h);
+ const hills=rasterWater(outline?.hillZones||outline?.hillRegions?.map(region=>region.loops),w,h);
+ return water.map((value,i)=>value||hills[i]?1:0);
+}
+
+export function drawRegionCollision(ctx,zones,project){
+ if(!zones?.length)return;
+ ctx.save();ctx.fillStyle='rgba(255,40,40,.42)';ctx.strokeStyle='#ff8a8a';ctx.lineWidth=1;
+ for(const loops of zones){
+  ctx.beginPath();
+  for(const loop of loops){
+   if(!loop.length)continue;
+   ctx.moveTo(...project(...loop[0]));
+   for(const point of loop.slice(1))ctx.lineTo(...project(...point));
+   ctx.closePath();
+  }
+  ctx.fill('evenodd');ctx.stroke();
+ }
+ ctx.restore();
+}
+
+export function fullCollisionTile(floor,x,y){
+ if(!floor)return true;
+ return [[.01,.01],[.99,.01],[.99,.99],[.01,.99]].every(([dx,dy])=>floor.fits(x+dx,y+dy,0));
+}
+
 export function drawOutlineWater(ctx,zones,project){
  if(!zones?.length)return;
  ctx.save();
