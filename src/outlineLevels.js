@@ -171,6 +171,14 @@ export const outlineLevels=[...outdoor,...definitions.map(([id,name,group,w,h,de
  id,name,group,w,h,description,start,goal,chests,theme:group===complex,loops:loopsOf(parts,holes)
 }))];
 
+// Fill the entire planning grid; its four edges become the four diamond edges
+// when the same map is displayed in the isometric assembly view.
+export const fullTunnelHall=(w,h)=>({
+ id:'tunnel-grand-hall-full',name:'Đại sảnh đường hầm · toàn hình thoi',group:'Hầm ngục',
+ w,h,description:'Một đại sảnh liên tục phủ kín toàn bộ hình thoi của màn hiện tại.',
+ loops:[box(0,0,w,h)],chests:[]
+});
+
 export const DA_XOAY_LEVEL='da-xoay-goc';
 export function levelLibrary(sample){
  if(!sample?.cfg?.outline?.loops?.length)return outlineLevels;
