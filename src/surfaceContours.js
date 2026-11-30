@@ -1,10 +1,54 @@
 import {paintSlab} from './groundfx.js';
 import {outline2D} from './outline2d.js';
 import {detailedSurface,surfaceKinds as K,surfaceTypes} from './surfaceTerrain.js';
+import {surfaceLevelById,surfacePieceById} from './surfaceLibrary.js';
 
 export const SURFACE_SHEET='Mặt đất · Địa hình và đường';
 const cache=new WeakMap();
 const isRoute=kind=>kind>=K.main&&kind<=K.trail;
+const waterKinds=new Set(['sea','river','canal','stream','lake','pond','creek']);
+function smoothShape(ctx,shape){
+ ctx.beginPath();
+ if(shape.oval){const [x,y,rx,ry]=shape.oval;ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);return false;}
+ if(shape.box){const [x,y,w,h]=shape.box;ctx.roundRect(x,y,w,h,Math.min(1.5,w/8,h/8));return false;}
+ if(shape.loops){
+  for(const loop of shape.loops){
+   const n=loop.length;if(n<3)continue;
+   for(let i=0;i<n;i++){
+    const p=loop[i],a=loop[(i+n-1)%n],b=loop[(i+1)%n];
+    const entry=[p[0]+(a[0]-p[0])*.08,p[1]+(a[1]-p[1])*.08];
+    const exit=[p[0]+(b[0]-p[0])*.08,p[1]+(b[1]-p[1])*.08];
+    if(i)ctx.lineTo(...entry);else ctx.moveTo(...entry);
+    ctx.quadraticCurveTo(...p,...exit);
+   }
+   ctx.closePath();
+  }
+  return false;
+ }
+ const xy=shape.xy||[];if(xy.length<4)return true;
+ ctx.moveTo(xy[0],xy[1]);for(let i=2;i<xy.length;i+=2)ctx.lineTo(xy[i],xy[i+1]);
+ return true;
+}
+function smoothWater(ctx,w,h,spec,geo,palette,uploaded){
+ const layout=surfaceLevelById.get(spec.layout);
+ const stamps=[...(layout?[{shapes:layout.shapes,bounds:[0,0,w,h]}]:[]),...(spec.patches||[])];
+ for(const patch of stamps){
+  const piece=surfacePieceById.get(patch.piece),shapes=patch.shapes||piece?.shapes||
+   (patch.kind?[{kind:patch.kind,box:[0,0,100,100]}]:[]);
+  const [a,b,c,d]=patch.bounds||[0,0,w,h];if(c<=a||d<=b)continue;
+  ctx.save();ctx.translate(a,b);ctx.scale((c-a)/100,(d-b)/100);
+  ctx.translate(50,50);ctx.rotate((patch.turn||0)*Math.PI/2);ctx.translate(-50,-50);
+  for(const shape of shapes){
+   if(!waterKinds.has(shape.kind))continue;
+   const kind=K[shape.kind];
+   ctx.fillStyle=uploaded(shape.kind)||palette[kind];ctx.strokeStyle=ctx.fillStyle;
+   const line=smoothShape(ctx,shape);
+   if(line){ctx.lineWidth=shape.width||8;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();}
+   else{ctx.fill('evenodd');ctx.lineWidth=.15;ctx.stroke();}
+  }
+  ctx.restore();
+ }
+}
 function softenTunnel(loop,scale){
  let points=loop;
  const tolerance=Math.max(.8,scale*.24);
@@ -159,6 +203,7 @@ function tunnelPattern(ctx,geo,sheet,scale){
  pattern?.setTransform(new DOMMatrix().scale(scale/(sheet.tw||16)));
  return pattern;
 }
+
 function paintTerrain(ctx,w,h,spec,project,{sheets=[],materials=[],sketch=spec.finish===false}={}){
  const geo=terrainGeometry(w,h,spec),scale=geo.detail;
  const [x,y]=project(0,0),[a,b]=project(1,0),[c,d]=project(0,1);
@@ -172,6 +217,7 @@ function paintTerrain(ctx,w,h,spec,project,{sheets=[],materials=[],sketch=spec.f
  // Overlap neighboring colors by a fraction of the detail grid to close antialiasing seams.
  const order=[K.plain,...surfaceTypes.map((_,i)=>i).filter(i=>i!==K.plain)];
  for(const kind of order){
+  if(spec.smoothWater&&waterKinds.has(surfaceTypes[kind][0]))continue;
   const loops=geo.loops[kind];
   if(!loops.length)continue;
   const selected=(kind===K.plain||kind===K.meadow||kind===K.plaza)&&custom.length?custom[kind===K.plain?0:kind===K.meadow?1%custom.length:2%custom.length]:null;
@@ -191,6 +237,9 @@ function paintTerrain(ctx,w,h,spec,project,{sheets=[],materials=[],sketch=spec.f
   }
   ctx.restore();
  }
+ if(spec.smoothWater)smoothWater(ctx,w,h,spec,geo,palette,kind=>{
+  const url=spec.textureByKind?.[kind];return url&&uploadedPattern(ctx,geo,url,1);
+ });
  ctx.restore();
 }
 
