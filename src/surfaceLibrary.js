@@ -1,3 +1,4 @@
+import {outlineLevels} from './outlineLevels.js';
 // Coordinates are authored on a 100 × 100 planning grid and scaled to the map.
 const oval=(kind,x,y,rx,ry)=>({kind,oval:[x,y,rx,ry]});
 const box=(kind,x,y,w,h)=>({kind,box:[x,y,w,h]});
@@ -220,22 +221,46 @@ const terrainCatalog=[
 const pureShape=(kind,form)=>form==='full'?box(kind,0,0,100,100):
  form==='oval'?oval(kind,50,50,43,39):form==='strip'?box(kind,40,0,20,100):
  form==='corner'?box(kind,0,0,50,55):path(kind,20,50,0,36,32,64,67,50,100);
-export const surfaceLevels=terrainCatalog.flatMap(([kind,name])=>{
+const pureSurfaceLevels=terrainCatalog.flatMap(([kind,name])=>{
  const full={id:'terrain-'+kind+'-full',name:name+' · Toàn vùng',group:name,profile:'plain',terrain:kind,
   w:80,h:64,shapes:[pureShape(kind,'full')],lots:[]};
  return kind==='plain'?[full]:[full,{id:'terrain-'+kind+'-oval',name:name+' · Vùng tự do',
   group:name,profile:'plain',terrain:kind,w:80,h:64,shapes:[pureShape(kind,'oval')],lots:[]}];
 });
-export const surfacePieces=terrainCatalog.flatMap(([kind,name])=>[
+const pureSurfacePieces=terrainCatalog.flatMap(([kind,name])=>[
  {id:'terrain-piece-'+kind+'-oval',name:name+' · Mảng tròn',group:name,terrain:kind,shapes:[pureShape(kind,'oval')]},
  {id:'terrain-piece-'+kind+'-strip',name:name+' · Dải dài',group:name,terrain:kind,shapes:[pureShape(kind,'strip')]},
  {id:'terrain-piece-'+kind+'-corner',name:name+' · Góc',group:name,terrain:kind,shapes:[pureShape(kind,'corner')]}
 ]);
+// Tunnel outlines are reusable floor-plan masks. They never create a separate game screen.
+const tunnelShapes=(level,kind)=>[{kind,loops:level.loops.map(loop=>loop.map(([x,y])=>[x*100/level.w,y*100/level.h]))}];
+const tunnelLevels=outlineLevels.filter(level=>level.group==='Hầm ngục'||level.group==='Bố cục phức tạp');
+export const surfaceLevels=[...pureSurfaceLevels,...tunnelLevels.map(level=>({
+ id:'terrain-tunnel-'+level.id,name:level.name+' · Đường hầm',group:'Đường hầm',
+ profile:'plain',baseKind:'void',terrain:'dungeon',w:level.w,h:level.h,
+ shapes:tunnelShapes(level,'dungeon'),lots:[]
+}))];
+export const surfacePieces=[...pureSurfacePieces,...tunnelLevels.map(level=>({
+ id:'terrain-piece-tunnel-'+level.id,name:level.name+' · Lối đi',group:'Đường hầm',
+ terrain:'trail',clearWater:true,shapes:tunnelShapes(level,'trail')
+}))];
 const byId=list=>new Map(list.map(item=>[item.id,item]));
 export const surfaceLevelById=byId([...legacySurfaceLevels,...surfaceLevels]);
 export const surfacePieceById=byId([...legacySurfacePieces,...surfacePieces]);
 
 export function inSurfaceShape(shape,x,y){
+ if(shape.loops){
+  let inside=false;
+  for(const loop of shape.loops){
+   let hit=false;
+   for(let i=0,j=loop.length-1;i<loop.length;j=i++){
+    const [ax,ay]=loop[i],[bx,by]=loop[j];
+    if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)hit=!hit;
+   }
+   if(hit)inside=!inside;
+  }
+  return inside;
+ }
  if(shape.box){
   const [a,b,w,h]=shape.box;
   return x>=a&&y>=b&&x<a+w&&y<b+h;
