@@ -120,22 +120,16 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  let baseLoops=copy(savedPieces?.base||original),pieces=copy(savedPieces?.items||[]),pickedPiece=null;
  function rebuildPieces(){
   let result=baseLoops;
-  const ids=new Set(pieces.map(piece=>piece.id));
   for(const piece of pieces){
-   let shape=piece.loops;
-   const link=piece.link;
-   if(link&&(!link.from||ids.has(link.from)))
-    shape=combineOutline(shape,[corridorLoop(link.start,link.end,link.width/2)].filter(loop=>loop.length),'add');
-   result=combineOutline(result,shape,piece.operation);
+   result=combineOutline(result,piece.loops,piece.operation);
   }
   loops=cropOutline(result,[0,0],[W,H]);
  }
  function transformPiece(id,transform,originalPieces=pieces){
   pieces=originalPieces.map(piece=>{
-   const link=piece.link;
-   if(piece.id!==id&&link?.from!==id)return piece;
+   if(piece.id!==id)return piece;
    return {...piece,loops:piece.id===id?piece.loops.map(loop=>loop.map(transform)):piece.loops,
-    link:link?{...link,start:link.from===id?transform(link.start):link.start,end:piece.id===id?transform(link.end):link.end}:undefined};
+    link:undefined};
   });
   rebuildPieces();
  }
@@ -616,7 +610,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    const transform=([u,v])=>[round(x+c*(u-x)-sn*(v-y)+dx),round(y+sn*(u-x)+c*(v-y)+dy)];
    baseLoops=baseLoops.map(loop=>loop.map(transform));
    pieces=pieces.map(piece=>({...piece,loops:piece.loops.map(loop=>loop.map(transform)),
-    link:piece.link?{...piece.link,start:transform(piece.link.start),end:transform(piece.link.end)}:undefined}));
+    link:undefined}));
    rebuildPieces();
   }else loops=next;
   draw();toast('Đã xoay cả bản đồ '+deg+'°');
