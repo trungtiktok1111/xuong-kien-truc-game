@@ -1850,7 +1850,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    if(!surface)return;const textures={...surface.textureByKind};delete textures[surfaceBrush.value];changeSurface({textureByKind:textures});
   })),el('p',{class:'hint'},'Gắn ảnh để trải tự động trên mọi ô cùng loại. Chọn Tô vùng bằng tay rồi kéo trên lưới để quyết định nơi trải.'));
  const surfacePanel=is3D?null:el('section',{class:'outline-link-panel','aria-label':'Mặt bằng hình thoi'},
-  el('div',{class:'row'},el('strong',{},'Mặt bằng hình thoi · Địa hình và đường hầm')),surfaceControls);
+  el('div',{class:'row'},el('strong',{},'Mặt bằng hình thoi · Địa hình và đường hầm'),surfaceMode),surfaceControls);
  function createDraft(){
   return runAction(async()=>{
    if(!loops.length)throw Error('Hãy tạo đường bao hoặc chọn một màn mẫu.');
