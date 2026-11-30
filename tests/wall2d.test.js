@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {outlineSupports,outlineWallRuns} from '../src/wall2d.js';
+import {outlineSupports,outlineWallRuns,outlineWallSections} from '../src/wall2d.js';
 
 const square=()=>({loops:[[[0,0],[4,0],[4,4],[0,4]]],thickness:.24});
 
@@ -46,4 +46,15 @@ test('outlineWallRuns includes every run regardless of removedWalls, unlike outl
  const base=outlineWallRuns(square());
  assert.ok(base.length>=1);
  assert.deepEqual(outlineWallRuns({...square(),removedWalls:[base[0].id]}),base);
+});
+
+test('number every straight side and keep each curved boundary and hole distinct',()=>{
+ const ring=(cx,cy,r,n)=>Array.from({length:n},(_,i)=>[cx+r*Math.cos(2*Math.PI*i/n),cy+r*Math.sin(2*Math.PI*i/n)]);
+ const straight=outlineWallSections(square());
+ assert.deepEqual(straight.map(section=>section.number),[1,2,3,4]);
+ const loops=[ring(12,12,8,24),ring(12,12,3,18),ring(35,12,7,12)];
+ const sections=outlineWallSections({loops});
+ assert.deepEqual(sections.map(section=>section.loopIndex),[0,1,2]);
+ const runs=outlineWallRuns({loops});
+ assert.deepEqual(new Set(sections.flatMap(section=>section.ids)),new Set(runs.map(run=>run.id)));
 });
