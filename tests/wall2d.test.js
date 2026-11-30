@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {outlineSupports,outlineWallRuns,outlineWallSections} from '../src/wall2d.js';
+import {levelLibrary} from '../src/outlineLevels.js';
 
 const square=()=>({loops:[[[0,0],[4,0],[4,4],[0,4]]],thickness:.24});
 
@@ -10,6 +11,12 @@ test('outlineSupports omits a run whose id is in removedWalls',()=>{
  const withRemoval=outlineSupports({...square(),removedWalls:[base[0].id]});
  assert.equal(withRemoval.length,base.length-1);
  assert.ok(!withRemoval.some(run=>run.id===base[0].id));
+});
+
+test('a composite tunnel has numbered straight connectors beyond its curved outer boundary',()=>{
+ const sample=levelLibrary().find(level=>level.id==='twin-serpents');
+ const sections=outlineWallSections({loops:sample.loops});
+ assert.ok(sections.filter(section=>section.loopIndex===0).length>4);
 });
 test('outlineSupports is unaffected when removedWalls is absent or names an id that no longer exists',()=>{
  const base=outlineSupports(square());
