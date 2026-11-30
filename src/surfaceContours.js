@@ -1,9 +1,22 @@
 import {paintSlab} from './groundfx.js';
+import {outline2D} from './outline2d.js';
 import {detailedSurface,surfaceKinds as K,surfaceTypes} from './surfaceTerrain.js';
 
 export const SURFACE_SHEET='Mặt đất · Địa hình và đường';
 const cache=new WeakMap();
 const isRoute=kind=>kind>=K.main&&kind<=K.trail;
+const tunnelWallCache=new WeakMap();
+export function tunnelSurfaceWalls(w,h,spec,angle=false,legacy=false){
+ if(!spec||!(spec.preserveTunnelArt||legacy&&spec.baseKind==='void')||w*h>50000)return null;
+ let variants=tunnelWallCache.get(spec);
+ if(!variants){variants=[];tunnelWallCache.set(spec,variants);}
+ if(variants[Number(angle)])return variants[Number(angle)];
+ const detail=detailedSurface(w,h,spec).detail,mask=detail.tiles.map(kind=>Number(kind===K.dungeon||kind===K.trail));
+ const loops=surfaceContours(mask,detail.w,detail.h)[1].map(loop=>loop.map(([x,y])=>[x/detail.scale,y/detail.scale]));
+ const result=loops.length?outline2D({loops,front:.8,rear:.8,thickness:.12,floorThickness:0},angle):null;
+ variants[Number(angle)]=result;
+ return result;
+}
 
 // Trace the cell borders, maintaining the same boundary for both neighboring regions.
 export function surfaceContours(tiles,w,h){
@@ -112,10 +125,28 @@ function terrainPattern(ctx,geo,kind,sheet,index,scale){
  return pattern;
 }
 
+function tunnelPattern(ctx,geo,sheet,scale){
+ if(!sheet?.img)return null;
+ const key='tunnel|'+sheet.name;
+ if(!geo.patterns.has(key)){
+  const tile=document.createElement('canvas'),size=sheet.tw||16,step=size+(sheet.margin||0);
+  tile.width=tile.height=size*2;
+  const c=tile.getContext('2d');
+  for(let y=0;y<2;y++)for(let x=0;x<2;x++){
+   const index=y*2+x;
+   c.drawImage(sheet.img,index%sheet.cols*step,Math.floor(index/sheet.cols)*step,size,size,x*size,y*size,size,size);
+  }
+  geo.patterns.set(key,tile);
+ }
+ const pattern=ctx.createPattern(geo.patterns.get(key),'repeat');
+ pattern?.setTransform(new DOMMatrix().scale(scale/(sheet.tw||16)));
+ return pattern;
+}
 function paintTerrain(ctx,w,h,spec,project,{sheets=[],materials=[],sketch=spec.finish===false}={}){
  const geo=terrainGeometry(w,h,spec),scale=geo.detail;
  const [x,y]=project(0,0),[a,b]=project(1,0),[c,d]=project(0,1);
  const built=sheets.find(sh=>sh?.name===SURFACE_SHEET);
+ const tunnel=sheets.find(sh=>sh?.name==='Đá Xoáy · phiến đá'&&sh.img);
  const custom=materials.map(name=>sheets.find(sh=>sh?.name===name));
  ctx.save();ctx.transform(a-x,b-y,c-x,d-y,x,y);
  ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
@@ -129,6 +160,8 @@ function paintTerrain(ctx,w,h,spec,project,{sheets=[],materials=[],sketch=spec.f
   const selected=(kind===K.plain||kind===K.meadow||kind===K.plaza)&&custom.length?custom[kind===K.plain?0:kind===K.meadow?1%custom.length:2%custom.length]:null;
   const uploaded=spec.textureByKind?.[surfaceTypes[kind][0]];
   ctx.fillStyle=(uploaded&&uploadedPattern(ctx,geo,uploaded,scale))||
+   ((spec.baseKind==='void'||spec.preserveTunnelArt||spec.layout?.startsWith('terrain-dungeon-'))&&
+    (kind===K.dungeon||kind===K.trail)&&tunnelPattern(ctx,geo,tunnel,scale))||
    (!sketch&&kind<=K.lot&&terrainPattern(ctx,geo,kind,selected||built,selected?0:kind*4,scale))||palette[kind];
   ctx.strokeStyle=ctx.fillStyle;
   ctx.save();ctx.scale(1/scale,1/scale);
