@@ -6,7 +6,7 @@ import {drawAssemblyGuides} from './assemblyGuides.js';
 import {stonePavingSheets} from './stonePaving.js';
 import {applyOutlinePropEdits,arrangementLayer,canArrangeProp,propFootprint,propPlacement,propGroup,propGroupId,transformPropGroup,scaleProp} from './outlinePropPlacement.js';
 import {drawSurfaceTerrain,surfaceTerrainTile,tunnelSurfaceWalls} from './surfaceContours.js';
-import {rasterWater,drawOutlineWater,drawRaisedHills,hillCoversWall} from './outlineWater.js';
+import {rasterWater,drawOutlineWater,drawRaisedHills,hillCoversWall,collisionOverlayMask,drawRegionCollision,fullCollisionTile} from './outlineWater.js';
 import {outlineHeight} from './outlineAnchors.js';
 import {surfaceLevelById} from './surfaceLibrary.js';
 import {planSurface,surfaceReachable,surfaceKinds,surfaceHash,surfaceProfiles} from './surfaceTerrain.js';
@@ -337,13 +337,17 @@ export function init2D(root,A){
     if(tool==='zone'||vis[4]||colMode){
       const walk=colMode===2,collision=mapCollision(M);
       if(collision.floor)drawFloorCollision(cx,collision.floor,g2s,w,h,walk);
+      const regionMask=collisionOverlayMask(M.cfg.outline,M.w,M.h);
       cx.save();if(collision.floor)clipOutline(cx,collision.floor,g2s);
       for(let i=0;i<M.blk.length;i++){
-        const blocked=collision.tileBlocked(i);
+        const x=i%M.w,y=Math.floor(i/M.w);
+        const blocked=collision.tileBlocked(i)&&!regionMask[i]&&fullCollisionTile(collision.floor,x,y);
         if(!blocked&&(!walk||collision.floor))continue;
         cx.fillStyle=blocked?'rgba(255,40,40,.45)':'rgba(40,220,90,.14)';
-        pathQ(i%M.w,Math.floor(i/M.w),1,1);cx.fill();
+        pathQ(x,y,1,1);cx.fill();
       }
+      drawRegionCollision(cx,M.cfg.outline?.waterZones,g2s);
+      drawRegionCollision(cx,M.cfg.outline?.hillZones||M.cfg.outline?.hillRegions?.map(region=>region.loops),g2s);
       cx.restore();cx.fillStyle='rgba(255,40,40,.5)';cx.strokeStyle='rgba(255,120,120,.9)';cx.lineWidth=1;
       for(const q of ruleCtx().objects){zPath(cx,q,g2s);cx.lineWidth=q.k==='line'?Math.max(1,q.th*CELL*view.z):1;cx.fill();cx.stroke();}
       cx.lineWidth=1;
