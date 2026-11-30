@@ -5,6 +5,20 @@ import {detailedSurface,surfaceKinds as K,surfaceTypes} from './surfaceTerrain.j
 export const SURFACE_SHEET='Mặt đất · Địa hình và đường';
 const cache=new WeakMap();
 const isRoute=kind=>kind>=K.main&&kind<=K.trail;
+function softenTunnel(loop,scale){
+ let points=loop;
+ const tolerance=Math.max(.8,scale*.24);
+ for(let pass=0;pass<3&&points.length>6;pass++){
+  const next=points.filter((p,i)=>{
+   const a=points[(i+points.length-1)%points.length],b=points[(i+1)%points.length];
+   const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy)||1;
+   return Math.abs(dx*(a[1]-p[1])-dy*(a[0]-p[0]))/length>tolerance;
+  });
+  if(next.length<4||next.length===points.length)break;
+  points=next;
+ }
+ return points;
+}
 const tunnelWallCache=new WeakMap();
 export function tunnelSurfaceWalls(w,h,spec,angle=false,legacy=false){
  if(!spec||!(spec.preserveTunnelArt||legacy&&spec.baseKind==='void')||w*h>50000)return null;
@@ -12,7 +26,7 @@ export function tunnelSurfaceWalls(w,h,spec,angle=false,legacy=false){
  if(!variants){variants=[];tunnelWallCache.set(spec,variants);}
  if(variants[Number(angle)])return variants[Number(angle)];
  const detail=detailedSurface(w,h,spec).detail,mask=detail.tiles.map(kind=>Number(kind===K.dungeon||kind===K.trail));
- const loops=surfaceContours(mask,detail.w,detail.h)[1].map(loop=>loop.map(([x,y])=>[x/detail.scale,y/detail.scale]));
+ const loops=surfaceContours(mask,detail.w,detail.h)[1].map(loop=>softenTunnel(loop,detail.scale).map(([x,y])=>[x/detail.scale,y/detail.scale]));
  const result=loops.length?outline2D({loops,front:.8,rear:.8,thickness:.12,floorThickness:0},angle):null;
  variants[Number(angle)]=result;
  return result;
@@ -59,14 +73,14 @@ export function surfaceContours(tiles,w,h){
  });
 }
 
-function trace(ctx,loops,w,h){
+function trace(ctx,loops,w,h,round=.49){
  ctx.beginPath();
  for(const loop of loops){
   const n=loop.length;
   for(let i=0;i<n;i++){
    const a=loop[(i+n-1)%n],p=loop[i],b=loop[(i+1)%n];
    // Preserve grid-aligned outer limits. Interior corners are rounded by up to half a cell.
-   const r=p[0]&&p[1]&&p[0]<w&&p[1]<h?.49:0;
+   const r=p[0]&&p[1]&&p[0]<w&&p[1]<h?round:0;
    const near=(other)=>{
     const dx=other[0]-p[0],dy=other[1]-p[1],d=Math.hypot(dx,dy);
     const step=Math.min(r,d/2)/(d||1);
@@ -84,7 +98,10 @@ function terrainGeometry(w,h,spec){
  const existing=cache.get(spec);
  if(existing?.w===w&&existing?.h===h)return existing;
  const plan=detailedSurface(w,h,spec);
- const geo={w,h,loops:surfaceContours(plan.detail.tiles,plan.detail.w,plan.detail.h),detail:plan.detail.scale,patterns:new Map()};
+ const loops=surfaceContours(plan.detail.tiles,plan.detail.w,plan.detail.h);
+ if(spec.baseKind==='void'||spec.preserveTunnelArt||spec.layout?.startsWith('terrain-dungeon-'))
+  for(const kind of [K.dungeon,K.trail])loops[kind]=loops[kind].map(loop=>softenTunnel(loop,plan.detail.scale));
+ const geo={w,h,loops,detail:plan.detail.scale,patterns:new Map()};
  cache.set(spec,geo);
  return geo;
 }
@@ -165,7 +182,8 @@ function paintTerrain(ctx,w,h,spec,project,{sheets=[],materials=[],sketch=spec.f
    (!sketch&&kind<=K.lot&&terrainPattern(ctx,geo,kind,selected||built,selected?0:kind*4,scale))||palette[kind];
   ctx.strokeStyle=ctx.fillStyle;
   ctx.save();ctx.scale(1/scale,1/scale);
-  trace(ctx,loops,w*scale,h*scale);
+  trace(ctx,loops,w*scale,h*scale,(kind===K.dungeon||kind===K.trail)&&
+   (spec.baseKind==='void'||spec.preserveTunnelArt||spec.layout?.startsWith('terrain-dungeon-'))?Math.max(.49,scale*.35):.49);
   ctx.lineWidth=.72;ctx.lineJoin='round';ctx.stroke();ctx.fill('evenodd');
   if(sketch&&kind!==K.plain){
    ctx.strokeStyle=isRoute(kind)?'#f6e0afaa':'#d5e0d76e';
