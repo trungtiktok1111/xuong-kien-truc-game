@@ -1131,7 +1131,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   const module=source?.patches?.find(patch=>patch.shapes?.some(shape=>shape.loops))||
    (source?.layout&&surfaceLevelById.get(source.layout)?.group==='Đường hầm'?
     {shapes:surfaceLevelById.get(source.layout).shapes,bounds:[0,0,W,H]}:null);
-  const keepArt=!!module&&!!source?.preserveTunnelArt;
+  const keepArt=level.group==='Đường hầm'&&!!module&&!!source?.preserveTunnelArt;
   const ground=surfaceFromLevel(level);
   if(keepArt){
    ground.patches=[{...structuredClone(module),bounds:[0,0,map.w,map.h],
