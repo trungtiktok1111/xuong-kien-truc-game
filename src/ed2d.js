@@ -6,7 +6,7 @@ import {drawAssemblyGuides} from './assemblyGuides.js';
 import {stonePavingSheets} from './stonePaving.js';
 import {applyOutlinePropEdits,arrangementLayer,canArrangeProp,propFootprint,propPlacement,propGroup,propGroupId,transformPropGroup,scaleProp} from './outlinePropPlacement.js';
 import {drawSurfaceTerrain,surfaceTerrainTile,tunnelSurfaceWalls} from './surfaceContours.js';
-import {rasterWater,drawOutlineWater,drawOutlineHills} from './outlineWater.js';
+import {rasterWater,drawOutlineWater,drawRaisedHills} from './outlineWater.js';
 import {outlineHeight} from './outlineAnchors.js';
 import {surfaceLevelById} from './surfaceLibrary.js';
 import {planSurface,surfaceReachable,surfaceKinds,surfaceHash,surfaceProfiles} from './surfaceTerrain.js';
@@ -204,7 +204,7 @@ export function init2D(root,A){
     if(!AG){const wc=B.SL.filter(q=>(dec(q.v).f&4));if(wc.length)shore(cx,wc,(x,y)=>g2s(x,y),S);}
     if(geo)cx.restore();
     if(vis[0])drawOutlineWater(cx,M.cfg.outline?.waterZones,g2s);
-    if(vis[0])drawOutlineHills(cx,M.cfg.outline?.hillZones,g2s);
+    if(vis[0])drawRaisedHills(cx,M.cfg.outline?.hillRegions||M.cfg.outline?.hillZones?.map(loops=>({loops,height:4})),g2s,S*.44);
     const bridge=M.cfg.settlement?.plan?.bridge;
     if(vis[2])drawSettlementBridge(cx,bridge,g2s,S);
     const tunnelGeo=vis[2]&&M.cfg.outline?.surface?tunnelSurfaceWalls(M.w,M.h,M.cfg.outline.surface,AG,!!M.cfg.outlineTemplate):null;
