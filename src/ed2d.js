@@ -6,6 +6,7 @@ import {drawAssemblyGuides} from './assemblyGuides.js';
 import {stonePavingSheets} from './stonePaving.js';
 import {applyOutlinePropEdits,arrangementLayer,canArrangeProp,propFootprint,propPlacement,propGroup,propGroupId,transformPropGroup,scaleProp} from './outlinePropPlacement.js';
 import {drawSurfaceTerrain,surfaceTerrainTile,tunnelSurfaceWalls} from './surfaceContours.js';
+import {rasterWater,drawOutlineWater} from './outlineWater.js';
 import {outlineHeight} from './outlineAnchors.js';
 import {surfaceLevelById} from './surfaceLibrary.js';
 import {planSurface,surfaceReachable,surfaceKinds,surfaceHash,surfaceProfiles} from './surfaceTerrain.js';
@@ -201,6 +202,7 @@ export function init2D(root,A){
     cx.save();cx.imageSmoothingEnabled=true;if(AG)cx.transform(2*S/B.CQ,0,0,2*S*ANG_R/B.CQ,O[0],O[1]);else cx.transform(S/B.CQ,S/(2*B.CQ),-S/B.CQ,S/(2*B.CQ),O[0],O[1]);cx.drawImage(B.gnd,0,0);cx.restore();cx.imageSmoothingEnabled=false;
     for(const q of B.SL){const p=g2s(q.x,q.y);if(p[0]>w+S||p[0]<-2*S||p[1]>h||p[1]<-2*S)continue;tileG(q.v,q.x,q.y);}
     if(!AG){const wc=B.SL.filter(q=>(dec(q.v).f&4));if(wc.length)shore(cx,wc,(x,y)=>g2s(x,y),S);}
+    if(vis[0])drawOutlineWater(cx,M.cfg.outline?.waterZones,g2s);
     if(geo)cx.restore();
     const bridge=M.cfg.settlement?.plan?.bridge;
     if(vis[2])drawSettlementBridge(cx,bridge,g2s,S);
@@ -3772,7 +3774,12 @@ export function init2D(root,A){
       const {sid,idx,f}=dec(v);return enc(ids[sid],idx,f);
     }));
     const same=!origin.some(Boolean)&&w===sample.w&&h===sample.h&&JSON.stringify(outline.loops)===JSON.stringify(sample.cfg.outline.loops);
-    if(same&&!stamps.length){preset.cfg.outline={...outline,floorCollision:true};return preset;}
+    if(same&&!stamps.length){
+      preset.cfg.outline={...outline,floorCollision:true};
+      const water=rasterWater(outline.waterZones,w,h,rasterOutline(outline.loops,w,h));
+      for(let i=0;i<water.length;i++)if(water[i])preset.blk[i]=1;
+      return preset;
+    }
     return buildOutlineMap(outline,w,h,{...level,sample:null,goal:null},target,stamps,false,preset,origin);
   }
   function validateMapOutline(outline,w,h){
@@ -3804,6 +3811,7 @@ export function init2D(root,A){
   }
   function paintOutline(m,outline,mask,fill,updateCollision,oldMask,stamps=[],source=null,palette=sheets){
     const {w,h}=m;
+    const water=rasterWater(outline.waterZones,w,h,mask);
     const groundCover=(x,y,i)=>mask[i]||x>0&&mask[i-1]||x+1<w&&mask[i+1]||y>0&&mask[i-w]||y+1<h&&mask[i+w];
     const phase=(v,x,y)=>{const sid=stonePhase(v,0,palette);return sid===null?v:phaseTile(sid,x,y);};
     if(source){
@@ -3828,6 +3836,7 @@ export function init2D(root,A){
         const wasOutside=oldMask&&!oldMask[i];
         m.blk[i]=!mask[i]||(m.blk[i]&&!wasOutside)?1:0;
       }
+      if(water[i])m.blk[i]=1;
     }
   }
   let outdoorGround,outdoorStone;
@@ -4007,10 +4016,11 @@ export function init2D(root,A){
     validateDimensions(w,h);validateMapOutline(outline,w,h);
     if(level?.sample)return buildBuiltinOutline(level,outline,w,h,target,stamps,origin);
     const mask=rasterOutline(outline.loops,w,h);
+    const water=rasterWater(outline.waterZones,w,h,mask);
     const index=p=>p&&p[0]>=0&&p[0]<w&&p[1]>=0&&p[1]<h?p[1]*w+p[0]:-1;
     const shift=p=>p&&[p[0]-origin[0],p[1]-origin[1]];
     const proposed=index(shift(level?.start)),goal=index(shift(level?.goal));
-    const requestedStart=mask[proposed]?proposed:mask.indexOf(1);
+    const requestedStart=mask[proposed]&&!water[proposed]?proposed:mask.findIndex((v,i)=>v&&!water[i]);
     if(requestedStart<0)throw Error('Hình chưa có ô nào đi được.');
     const c=defCfg();c.view='iso';c.proj=level?'iso':M.cfg.proj||'iso';c.win='explore';
     if(level)c.outlineTemplate=level.id;
