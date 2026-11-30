@@ -15,10 +15,10 @@ function polygon(n,r){
 // marked removed by default. A small polygon with no long straight run reproduces this:
 // every edge is short enough that no run qualifies, so supports is empty, but the walls
 // themselves must still render.
-test('outline2D does not mark a short-edged curved loop as removed when no run ever qualified for an id',()=>{
+test('outline2D keeps short curved edges visible and addressable as wall sections',()=>{
  const loops=[polygon(12,.9)];
  const geo=outline2D({loops,thickness:.24});
- assert.equal(geo.supports.length,0); // confirms the setup: no run qualifies for an id here
+ assert.equal(geo.supports.length,12);
  assert.ok(geo.walls.length>0);
  assert.ok(!geo.walls.some(w=>w.removed));
 });
