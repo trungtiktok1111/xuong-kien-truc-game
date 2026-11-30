@@ -101,12 +101,42 @@ export function outlineWallRuns(outline){
       while(j+1<points.length&&straight(points[i],points[j],points[j+1]))j++;
       const a=points[i],b=points[j],dx=b[0]-a[0],dy=b[1]-a[1],edgeIndexes=[];
       for(let edge=i;edge<j;edge++)edgeIndexes.push((start+edge)%loop.length);
-      if(Math.hypot(dx,dy)>.5)out.push({id:runId(a,b),outlineWall:true,loopIndex,edgeIndexes,x:a[0]-1,y:a[1]-1,
+      if(Math.hypot(dx,dy)>1e-5)out.push({id:runId(a,b),outlineWall:true,loopIndex,edgeIndexes,x:a[0]-1,y:a[1]-1,
         wallLine:{dx,dy,thickness:outline.thickness??WALL_THICKNESS}});
       i=j;
     }
     return out;
   });
+}
+// A numbered section owns every fine edge of a boundary. Long straight runs are
+// independent; successive small edges form one curved/scalloped section. Each
+// closed loop (including a hole) is processed separately.
+export function outlineWallSections(outline){
+ const runs=outlineWallRuns(outline),sections=[];
+ for(let li=0;li<(outline?.loops||[]).length;li++){
+  const loop=outline.loops[li],ordered=runs.filter(run=>run.loopIndex===li).sort((a,b)=>a.edgeIndexes[0]-b.edgeIndexes[0]);
+  if(!ordered.length)continue;
+  const perimeter=ordered.reduce((sum,run)=>sum+Math.hypot(run.wallLine.dx,run.wallLine.dy),0);
+  const limit=Math.max(1,perimeter*.095);
+  const curved=run=>Math.hypot(run.wallLine.dx,run.wallLine.dy)<limit;
+  const groups=[];
+  for(const run of ordered){
+   const last=groups.at(-1);
+   if(curved(run)&&last?.curved)last.runs.push(run);
+   else groups.push({curved:curved(run),runs:[run]});
+  }
+  if(groups.length>1&&groups[0].curved&&groups.at(-1).curved)
+   groups[0].runs=[...groups.at(-1).runs,...groups[0].runs],groups.pop();
+  for(const group of groups){
+   const edges=group.runs.flatMap(run=>run.edgeIndexes);
+   const points=edges.map(i=>{
+    const a=loop[i],b=loop[(i+1)%loop.length];return [(a[0]+b[0])/2,(a[1]+b[1])/2];
+   });
+   const center=points[Math.floor(points.length/2)];
+   sections.push({number:sections.length+1,loopIndex:li,ids:group.runs.map(run=>run.id),center,curved:group.curved});
+  }
+ }
+ return sections;
 }
 export function outlineSupports(outline){
   return outlineWallRuns(outline).filter(run=>!outline.removedWalls?.includes(run.id)).map(run=>{
