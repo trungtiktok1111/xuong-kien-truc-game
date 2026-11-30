@@ -109,13 +109,14 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    shapes:[{kind:'dungeon',loops:original.map(loop=>loop.map(([x,y])=>[x*100/W,y*100/H]))}]}]
  }:null;
  // Opening an existing tunnel must never silently switch it to a terrain surface.
- let surface=is3D?null:structuredClone(map.cfg.outline?.surface||null);
- if(surface&&isTunnelTemplate&&surface.baseKind==='void')surface.preserveTunnelArt=true;
+ // The editor now offers only the authored tunnel floor-plan workflow. Keep
+ // legacy surface data on the saved map until a tunnel draft is applied.
+ let surface=null;
  const tunnelSample=map.cfg.outlineTemplate==='da-xoay-goc'?editor.builtinOutlineSample():null;
  const tunnelSampleImage=tunnelSample?new Image():null;
  if(tunnelSampleImage){tunnelSampleImage.onload=()=>draw();tunnelSampleImage.src=tunnelSample.sheets[4].url;}
  let drawnSurface=null,armedSurfacePiece=null,surfaceTurn=0;
- let loops=surface?diamondOutline(W,H):copy(original),stamps=[],pending=[],mode='select',picked=-1,drag=null;
+ let loops=map.cfg.outline?.surface?[]:copy(original),stamps=[],pending=[],mode='select',picked=-1,drag=null;
  const savedPieces=is3D?null:map.cfg.outline?.planPieces;
  let baseLoops=copy(savedPieces?.base||original),pieces=copy(savedPieces?.items||[]),pickedPiece=null;
  function rebuildPieces(){
@@ -982,7 +983,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  undoButton=B('Hoàn tác',()=>travel(undo,redo));redoButton=B('Làm lại',()=>travel(redo,undo));
  const setup=el('div',{class:'row outline-setup'},el('label',{},'Cách đặt ',operation),el('label',{},snap,' Bám 1 ô'),
   undoButton,redoButton,B('Khôi phục lúc mở',()=>{
-   record();loops=copy(original);baseLoops=copy(savedPieces?.base||original);pieces=copy(savedPieces?.items||[]);pickedPiece=null;surface=is3D?null:structuredClone(map.cfg.outline?.surface||null);stamps=[];gates=structuredClone(map.cfg.outline?.gates||[]);removedWalls=structuredClone(map.cfg.outline?.removedWalls||[]);wallOverrides=structuredClone(map.cfg.outline?.wallOverrides||{});W=map.w;H=map.h;origin=[0,0];levelDraft=null;
+   record();loops=map.cfg.outline?.surface?[]:copy(original);baseLoops=copy(savedPieces?.base||original);pieces=copy(savedPieces?.items||[]);pickedPiece=null;surface=null;stamps=[];gates=structuredClone(map.cfg.outline?.gates||[]);removedWalls=structuredClone(map.cfg.outline?.removedWalls||[]);wallOverrides=structuredClone(map.cfg.outline?.wallOverrides||{});W=map.w;H=map.h;origin=[0,0];levelDraft=null;
    front.value=map.cfg.outline?.front??DEFAULT_OUTLINE_WALL_HEIGHT;rear.value=map.cfg.outline?.rear??DEFAULT_OUTLINE_WALL_HEIGHT;thickness.value=map.cfg.outline?.thickness??WALL_THICKNESS;collision.checked=map.cfg.outline?.floorCollision!==false;
    resetGridView();picked=-1;select('select');
   }));
@@ -1871,8 +1872,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   el('div',{class:'row'},el('label',{},'Ảnh nền cho loại vùng ',terrainImage),B('Bỏ ảnh loại vùng',()=>{
    if(!surface)return;const textures={...surface.textureByKind};delete textures[surfaceBrush.value];changeSurface({textureByKind:textures});
   })),el('p',{class:'hint'},'Hình thoi mới đi được toàn bộ. Chọn loại nước, kéo hình hoặc đặt mảnh ghép; vùng nước chặn đi bộ. Ảnh gắn cho một loại nước sẽ phủ tất cả vùng cùng loại.'));
- const surfacePanel=is3D?null:el('section',{class:'outline-link-panel','aria-label':'Mặt bằng hình thoi'},
-  el('div',{class:'row'},el('strong',{},'Mặt bằng hình thoi · Địa hình và đường hầm'),surfaceMode),surfaceControls);
+ const surfacePanel=null;
  function createDraft(){
   return runAction(async()=>{
    if(!loops.length)throw Error('Hãy tạo đường bao hoặc chọn một màn mẫu.');
