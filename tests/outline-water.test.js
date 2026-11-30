@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight} from '../src/outlineWater.js';
+import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop} from '../src/outlineWater.js';
 import {rasterOutline} from '../src/mapCollision.js';
 
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
@@ -66,4 +66,15 @@ test('đoạn tường nằm trong vùng núi bị ẩn, ngoài vùng vẫn gi�
  const zones=[[rect(0,0,5,5)]];
  assert.equal(hillCoversWall({a:[2,0],b:[3,0],inward:[0,1]},zones),true);
  assert.equal(hillCoversWall({a:[7,0],b:[8,0],inward:[0,1]},zones),false);
+ assert.equal(hillCoversWall({a:[-1,2],b:[2,2],inward:[0,1]},zones),true,'tường cắt chân núi vẫn bị che');
+});
+
+test('chân núi phủ kín mặt nước và các tầng dùng đường biên bo tròn',()=>{
+ const original=rect(0,0,8,8),smooth=roundedHillLoop(original);
+ assert.equal(smooth.length,original.length*4);
+ assert.ok(smooth[1][0]>smooth[0][0]);
+ const fills=[];
+ const ctx={save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(rule){fills.push({rule,color:this.fillStyle});},stroke(){}};
+ drawRaisedHills(ctx,[{loops:[original],height:12}],(x,y)=>[x,y],1);
+ assert.deepEqual(fills[0],{rule:'evenodd',color:'#4d563c'});
 });
