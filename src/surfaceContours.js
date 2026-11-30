@@ -159,5 +159,6 @@ export function drawSurfaceTerrain(ctx,w,h,spec,project,options={}){
 
 export function surfaceTerrainTile(map,sheet){
  if(!map.cfg.outline?.surface)return false;
+ if(map.cfg.outline.surface.preserveTunnelArt)return sheet?.name===SURFACE_SHEET;
  return sheet?.name===SURFACE_SHEET||map.cfg.outline.surfaceMaterials?.includes(sheet?.name);
 }
