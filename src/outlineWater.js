@@ -8,7 +8,7 @@ export function hillZonesFromPieces(pieces){
  return pieces.filter(piece=>piece.operation==='hill').map(piece=>piece.loops);
 }
 
-export const hillHeight=value=>Math.max(1,Math.min(12,Number(value)||4));
+export const hillHeight=value=>Math.max(1,Math.min(48,Number(value)||4));
 export function hillRegionsFromPieces(pieces){
  return pieces.filter(piece=>piece.operation==='hill').map(piece=>({loops:piece.loops,height:hillHeight(piece.height)}));
 }
@@ -65,12 +65,23 @@ function insideLoop([x,y],loop){
  return inside;
 }
 
+export function pointInRegions(point,zones){
+ return (zones||[]).some(loops=>loops.reduce((inside,loop)=>inside!==insideLoop(point,loop),false));
+}
+
+export function hillCoversWall(wall,zones){
+ const x=(wall.a[0]+wall.b[0])/2,y=(wall.a[1]+wall.b[1])/2;
+ const [nx,ny]=wall.inward||[0,0];
+ return pointInRegions([x,y],zones)||pointInRegions([x+nx*.12,y+ny*.12],zones)||pointInRegions([x-nx*.12,y-ny*.12],zones);
+}
+
 // Preserve the footprint; higher contours retreat toward the centre to form a slope.
-export function hillContours(loops){
+export function hillContours(loops,height=4){
+ const peak=Math.max(0,Math.min(1,(hillHeight(height)-4)/44));
  const holes=loops.map((loop,i)=>loops.reduce((count,other,j)=>count+(i!==j&&insideLoop(loop[0],other)?1:0),0)%2===1);
- return [1,.88,.72].map(scale=>loops.map((loop,i)=>{
+ return [1,.88-.52*peak,.72-.712*peak].map(scale=>loops.map((loop,i)=>{
   const cx=loop.reduce((n,p)=>n+p[0],0)/loop.length,cy=loop.reduce((n,p)=>n+p[1],0)/loop.length;
-  const factor=holes[i]?2-scale:scale;
+  const factor=holes[i]?(2-scale)*(1-peak)+scale*peak:scale;
   return loop.map(([x,y])=>[cx+(x-cx)*factor,cy+(y-cy)*factor]);
  }));
 }
@@ -79,7 +90,7 @@ export function drawRaisedHills(ctx,regions,project,unit){
  if(!regions?.length||!unit)return;
  ctx.save();
  for(const region of regions){
-  const contours=hillContours(region.loops),height=hillHeight(region.height)*unit;
+  const contours=hillContours(region.loops,region.height),height=hillHeight(region.height)*unit;
   const elevations=[0,.48,1];
   for(let level=0;level<2;level++){
    const faces=[];
