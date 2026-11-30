@@ -3511,7 +3511,8 @@ export function init2D(root,A){
         const sample=builtinOutlineSample(),level=levelLibrary(sample).find(item=>item.id===DA_XOAY_LEVEL);
         if(!level)throw Error('Không tìm thấy mẫu hầm gốc.');
         saveFile('ban-sao-truoc-khi-khoi-phuc.xuong.json',new Blob([JSON.stringify(readProject())],{type:'application/json'}));
-        await newOutlineMap(structuredClone(sample.cfg.outline),sample.w,sample.h,level,[],[0,0],false);
+        await newOutlineMap({...structuredClone(sample.cfg.outline),front:DEFAULT_OUTLINE_WALL_HEIGHT,
+          rear:DEFAULT_OUTLINE_WALL_HEIGHT},sample.w,sample.h,level,[],[0,0],false);
         useTool('inventory');
       }catch(error){toast('Không khôi phục được: '+error.message);}
     }));
