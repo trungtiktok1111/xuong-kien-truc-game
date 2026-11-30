@@ -28,7 +28,7 @@ import {openArchivePicker} from './archivePicker.js';
 import {tiledDepth} from './tiledScene.js';
 import {buildReferenceScene,generateScene,openScenePack,outlineMiniatureFolder,outlinePackMaterials,outlineImageChoices,outlineManualImage,reconstructPack} from './scenePacks.js';
 import {settlementProfiles} from './settlementLayout.js';
-import {DA_XOAY_LEVEL} from './outlineLevels.js';
+import {DA_XOAY_LEVEL,levelLibrary} from './outlineLevels.js';
 import {mapCollision,rasterOutline} from './mapCollision.js';
 import {outline2D,clipOutline,stoneBackdrop,drawFloorSlab,stoneWall,outlineWallImage,wallSurface,drawFloorCollision} from './outline2d.js';
 import {drawOutlineDraft} from './outlineDraftView.js';
@@ -3506,6 +3506,15 @@ export function init2D(root,A){
     if(!MAPS.length)syncCur();
     body.append(el('div',{class:'lbl'},'🗺 CÁC MÀN CỦA GAME'),el('div',{class:'hint'},'Mỗi màn là một bản đồ riêng. Đặt 🚪 cửa trên màn này để đi sang màn khác. Nhân vật và hoạt ảnh lấy theo Màn 1.'));
     const lst=el('div',{class:'row'});MAPS.forEach((m,i)=>lst.append(btn((i+1)+'. '+mapName(i),()=>switchMap(i),i===curMap?'on':'')));body.append(lst,mapConnectionBox());
+    body.append(btn('Khôi phục hầm Đá Xoáy gốc thành màn mới',async()=>{
+      try{
+        const sample=builtinOutlineSample(),level=levelLibrary(sample).find(item=>item.id===DA_XOAY_LEVEL);
+        if(!level)throw Error('Không tìm thấy mẫu hầm gốc.');
+        saveFile('ban-sao-truoc-khi-khoi-phuc.xuong.json',new Blob([JSON.stringify(readProject())],{type:'application/json'}));
+        await newOutlineMap(structuredClone(sample.cfg.outline),sample.w,sample.h,level,[],[0,0],false);
+        useTool('inventory');
+      }catch(error){toast('Không khôi phục được: '+error.message);}
+    }));
     body.append(el('div',{class:'row'},
       btn('Thêm màn trống',()=>{syncCur();const c=MAPS[0].cfg;MAPS.push(mkMap(M.w,M.h,'Màn '+(MAPS.length+1),{hp:c.hp,spd:c.spd,dmg:c.dmg,rng:c.rng,win:'auto'}));switchMap(MAPS.length-1);toast('Đã thêm màn '+MAPS.length);}),
       btn('⧉ Nhân bản màn này',()=>{syncCur();const m=clone(M);m.name=M.name+' (bản sao)';MAPS.push(m);switchMap(MAPS.length-1);}),
