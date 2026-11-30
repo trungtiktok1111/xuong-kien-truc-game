@@ -313,7 +313,14 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    }
    if(drag?.surface&&pending.length===2){
     const [[x,y],[u,v]]=pending;
-    c.strokeStyle='#ffe3a0';c.lineWidth=2;c.strokeRect(xp(Math.min(x,u)),yp(Math.min(y,v)),Math.abs(u-x)*s,Math.abs(v-y)*s);
+    c.strokeStyle='#ffe3a0';c.lineWidth=2;c.beginPath();
+    if(mode==='water-ellipse')c.ellipse(xp((x+u)/2),yp((y+v)/2),Math.max(1,Math.abs(u-x)*s/2),Math.max(1,Math.abs(v-y)*s/2),0,0,Math.PI*2);
+    else c.rect(xp(Math.min(x,u)),yp(Math.min(y,v)),Math.abs(u-x)*s,Math.abs(v-y)*s);
+    c.stroke();
+   }
+   if(mode==='water-polygon'&&pending.length){
+    c.beginPath();points(pending);c.strokeStyle='#ffe3a0';c.lineWidth=2;c.stroke();
+    for(const [x,y] of pending){c.beginPath();c.arc(xp(x),yp(y),3,0,Math.PI*2);c.fillStyle='#ffe3a0';c.fill();}
    }
   }
   for(let i=0;i<loops.length;i++){
@@ -429,7 +436,8 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    c.restore();
   }
   const op=operation.selectedOptions[0].textContent;
-  status.textContent=surface?(surfaceLevelById.get(surface.layout)?.name||'Mặt đất')+' · Chọn loại vùng, kéo trên lưới để tô. Ảnh đã gắn sẽ phủ hết vùng cùng loại.':placement?(placement.name+' · '+angleValue()+'° · '+
+  status.textContent=surface?(surface.smoothWater?'Nền đường đi được · Chọn nước, đặt mẫu hoặc tự vẽ elip / chữ nhật / đa giác. Enter kết thúc đa giác.':
+   (surfaceLevelById.get(surface.layout)?.name||'Mặt đất')+' · Chọn loại vùng, kéo trên lưới để tô.'):placement?(placement.name+' · '+angleValue()+'° · '+
    (preview.length?'Bấm để đặt. Q/E xoay 15°. Esc để thoát.':'Hình vượt lưới. Hãy chọn cỡ khác, đổi góc hoặc mở rộng lưới.')) :
    mode==='scan'?(is3D?'Quét phần mặt bằng để sao chép.':'Quét để lấy đường bao và các lớp ô hình, rồi bấm Sao chép hoặc Ctrl+C.'):
    mode==='gate'?'Bấm cạnh thẳng đủ dài để lắp cổng. Chọn màn đích nếu muốn nối cảnh.':
@@ -460,6 +468,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
     for(const [key,check] of surfaceFlags)check.checked=!!surface[key];
     for(const [key,check] of surfaceWaters)check.checked=surface.water.includes(key);
     surfaceInfo.textContent=surface.patches.length+' vùng tự ráp · '+(armedSurfacePiece?armedSurfacePiece.name+' · '+surfaceTurn*90+'°':'Kéo trên lưới để đặt vùng.');
+    for(const option of surfaceBrush.options)option.hidden=!!surface.smoothWater&&!surfaceWater.includes(option.value);
     for(const [tile,item] of pieceTiles)tile.setAttribute('aria-pressed',String(item===armedSurfacePiece));
     for(const [tile,item] of outdoorTiles)tile.setAttribute('aria-pressed',String(item.id===surface.layout));
    }else{
@@ -660,7 +669,10 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   if(e.button!=null&&e.button!==0)return;
   box.focus({preventScroll:true});
   const p=point(e);
-  if(surface){drag={start:p,surface:true};pending=[p,p];canvas.setPointerCapture?.(e.pointerId);draw();return;}
+  if(surface){
+   if(mode==='water-polygon'){pending.push(p);draw();return;}
+   drag={start:p,surface:true};pending=[p,p];canvas.setPointerCapture?.(e.pointerId);draw();return;
+  }
   if(placement){commitPlacement(p);return;}
   if(mode==='polygon'){pending.push(p);draw();return;}
   if(mode==='wall'){chooseWallSelection(p);draw();return;}
@@ -730,10 +742,13 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    pending=[];
    const [x,y]=d.start,[u,v]=p;
    const a=Math.min(W-1,Math.floor(Math.min(x,u))),b=Math.min(H-1,Math.floor(Math.min(y,v)));
-   const bounds=[a,b,Math.max(a+1,Math.ceil(Math.max(x,u))),Math.max(b+1,Math.ceil(Math.max(y,v)))];
+   const bounds=surface?.smoothWater?[Math.max(0,Math.min(x,u)),Math.max(0,Math.min(y,v)),Math.min(W,Math.max(x,u)),Math.min(H,Math.max(y,v))]:
+    [a,b,Math.max(a+1,Math.ceil(Math.max(x,u))),Math.max(b+1,Math.ceil(Math.max(y,v)))];
    const click=Math.hypot(x-u,y-v)<.45;
    if(armedSurfacePiece)placeSurfacePiece(click?pieceBounds(p):bounds);
-   else addSurfacePatch({kind:surfaceBrush.value,bounds});
+   else if(!click&&surface.smoothWater)addSurfacePatch({bounds,shapes:[mode==='water-ellipse'?{kind:surfaceBrush.value,oval:[50,50,50,50]}:
+    {kind:surfaceBrush.value,box:[0,0,100,100]}]});
+   else if(!surface.smoothWater)addSurfacePatch({kind:surfaceBrush.value,bounds});
    return;
   }
   if(d.scan){selection=[d.start,p];draw();return;}
@@ -757,6 +772,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
     e.preventDefault();extendWallSelection(e.key);
    }
    else if(e.key==='Delete'&&pickedPiece&&box.dataset.page!=='preview'){e.preventDefault();removePiece();}
+   else if(e.key==='Enter'&&mode==='water-polygon'&&surface){e.preventDefault();finishWaterPolygon();}
    else if(e.key==='Enter'&&mode==='polygon'&&e.target.tagName!=='BUTTON'){e.preventDefault();finish();}
    else if(placement&&!e.ctrlKey&&!e.metaKey&&['q','e'].includes(e.key.toLowerCase())){
     e.preventDefault();rotateBy(e.key.toLowerCase()==='q'?-15:15);
@@ -1098,9 +1114,16 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   if(surface.patches.length>=128){toast('Đã có 128 vùng. Hãy bỏ vùng cuối trước khi ráp thêm.');draw();return;}
   changeSurface({patches:[...surface.patches,patch]});
  }
+ function finishWaterPolygon(){
+  if(!surface?.smoothWater||pending.length<3){toast('Cần ít nhất ba điểm để khép vùng nước.');return;}
+  const points=pending.map(([x,y])=>[x*100/W,y*100/H]);pending=[];
+  addSurfacePatch({bounds:[0,0,W,H],shapes:[{kind:surfaceBrush.value,loops:[points]}]});
+ }
  function placeSurfacePiece(bounds){
   previewAt=null;
-  addSurfacePatch({piece:armedSurfacePiece.id,turn:surfaceTurn,bounds});
+  if(armedSurfacePiece.geometry)addSurfacePatch({turn:surfaceTurn,bounds,
+   shapes:armedSurfacePiece.shapes.map(shape=>({...structuredClone(shape),kind:surfaceBrush.value}))});
+  else addSurfacePatch({piece:armedSurfacePiece.id,turn:surfaceTurn,bounds});
  }
  function loadOutdoorLevel(level){
   if(commitBusy)return;
@@ -1117,7 +1140,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    ground.preserveTunnelArt=true;
   }
   record();pieces=[];pickedPiece=null;propEdits=[];surface={...ground,finish:false};armedSurfacePiece=null;previewAt=null;
-  surfaceBrush.value=level.terrain||'plain';
+  surfaceBrush.value=level.terrain||'lake';
   W=keepArt?map.w:level.w;H=keepArt?map.h:level.h;loops=diamondOutline(W,H);stamps=[];gates=[];origin=[0,0];levelDraft=null;
   front.value=0;rear.value=0;collision.checked=true;picked=-1;
   resetGridView();select('select');
@@ -1131,7 +1154,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    cards.scrollTop=0;
   };
   function preview(ctx,item){
-   ctx.fillStyle=item.baseKind==='void'?'#030405':'#263845';
+   ctx.fillStyle=item.baseKind==='void'?'#030405':item.baseKind==='main'?'#aa9f8e':'#263845';
    ctx.fillRect(0,0,92,58);
    ctx.save();ctx.scale(.92,.58);
    for(const shape of item.shapes){
@@ -1175,7 +1198,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    surfaceBrush.value='dungeon';armedSurfacePiece=null;levelDraft=null;pieces=[];stamps=[];resetGridView();select('select');
   }},icon,el('strong',{},'Đường hầm đang có'),el('small',{},'Giữ nguyên bố cục cũ · toàn màn hình thoi')));
  }
- const outdoorPieces=surfaceCatalog(dock?[]:surfacePieces,item=>{armedSurfacePiece=item;surfaceBrush.value=item.terrain||'plain';draw();},item=>{
+ const outdoorPieces=surfaceCatalog(dock?[]:surfacePieces,item=>{armedSurfacePiece=item;if(item.terrain)surfaceBrush.value=item.terrain;draw();},item=>{
   const bounds=[0,0,46,29];
   const underlay=item.id==='bridge'?[{kind:'river',bounds:[15,0,31,29]}]:[];
   return {...newSurface('blank'),patches:[...underlay,{piece:item.id,bounds}]};
@@ -1781,9 +1804,9 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    el('div',{class:'row'},zipPicker,deleteZip,deleteAllZips)),
   el('div',{class:'row'},el('label',{},'Cỡ viên gạch nền ',floorScale),el('label',{},matchJoints,' Tự khớp mạch')),
   el('div',{class:'outline-stage-controls'},...layerControls.map(row=>row.element)));
- const surfaceBrush=el('select',{'aria-label':'Loại vùng cần ráp'},...surfaceTypes.filter(([key])=>key!=='void')
+ const surfaceBrush=el('select',{'aria-label':'Loại vùng nước'},...surfaceTypes.filter(([key])=>key!=='void')
   .map(([key,label])=>el('option',{value:key},label)));
- if(surface)surfaceBrush.value=savedTunnel?'dungeon':surfaceLevelById.get(surface.layout)?.terrain||'plain';
+ if(surface)surfaceBrush.value=savedTunnel?'dungeon':surfaceLevelById.get(surface.layout)?.terrain||'lake';
  const terrainImage=el('input',{type:'file',accept:'image/png,image/jpeg,image/webp','aria-label':'Ảnh nền cho loại vùng đang chọn'});
  terrainImage.onchange=async()=>{
   const file=terrainImage.files?.[0];if(!file||!surface)return;
@@ -1802,7 +1825,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    front.value=map.cfg.outline?.surface?DEFAULT_OUTLINE_WALL_HEIGHT:map.cfg.outline?.front??DEFAULT_OUTLINE_WALL_HEIGHT;
    rear.value=map.cfg.outline?.surface?DEFAULT_OUTLINE_WALL_HEIGHT:map.cfg.outline?.rear??DEFAULT_OUTLINE_WALL_HEIGHT;
   }else{
-   pieces=[];pickedPiece=null;surface={...newSurface('blank'),finish:false};loops=diamondOutline(W,H);stamps=[];gates=[];levelDraft=null;
+   pieces=[];pickedPiece=null;surface={...newSurface('blank'),finish:false};surfaceBrush.value='lake';loops=diamondOutline(W,H);stamps=[];gates=[];levelDraft=null;
    setTab('levels');
    front.value=0;rear.value=0;collision.checked=true;
   }
@@ -1832,16 +1855,22 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   editor.showAssembly();editor.openMaterials();
  },false));
  const surfaceInfo=el('span',{class:'hint',role:'status'});
+ const surfaceDrawTools=el('div',{class:'row'},
+  B('Vẽ hồ elip',()=>{armedSurfacePiece=null;select('water-ellipse');}),
+  B('Vẽ vùng chữ nhật',()=>{armedSurfacePiece=null;select('water-rect');}),
+  B('Vẽ đa giác',()=>{armedSurfacePiece=null;select('water-polygon');}),
+  B('Khép đa giác · Enter',finishWaterPolygon));
  const surfaceControls=el('div',{class:'surface-controls'},
-  el('div',{class:'row'},surfaceSketch,surfaceFinish,B('Nền trống',()=>{
-   record();pieces=[];pickedPiece=null;surface={...newSurface('blank'),finish:false};armedSurfacePiece=null;draw();
+  el('div',{class:'row'},surfaceSketch,surfaceFinish,B('Mặt bằng nền đường mới',()=>{
+   record();pieces=[];pickedPiece=null;surface={...newSurface('blank'),finish:false};surfaceBrush.value='lake';armedSurfacePiece=null;draw();
   })),
-  el('div',{class:'row'},el('label',{},'Loại vùng ',surfaceBrush),B('Tô vùng bằng tay',()=>{armedSurfacePiece=null;draw();}),B('Bỏ vùng cuối',()=>{
+  surfaceDrawTools,
+  el('div',{class:'row'},el('label',{},'Loại mặt nước ',surfaceBrush),B('Tô vùng bằng tay',()=>{armedSurfacePiece=null;select('water-rect');}),B('Bỏ vùng cuối',()=>{
    if(surface.patches.length)changeSurface({patches:surface.patches.slice(0,-1)});
   }),surfaceInfo),
   el('div',{class:'row'},el('label',{},'Ảnh nền cho loại vùng ',terrainImage),B('Bỏ ảnh loại vùng',()=>{
    if(!surface)return;const textures={...surface.textureByKind};delete textures[surfaceBrush.value];changeSurface({textureByKind:textures});
-  })),el('p',{class:'hint'},'Gắn ảnh để trải tự động trên mọi ô cùng loại. Chọn Tô vùng bằng tay rồi kéo trên lưới để quyết định nơi trải.'));
+  })),el('p',{class:'hint'},'Hình thoi mới đi được toàn bộ. Chọn loại nước, kéo hình hoặc đặt mảnh ghép; vùng nước chặn đi bộ. Ảnh gắn cho một loại nước sẽ phủ tất cả vùng cùng loại.'));
  const surfacePanel=is3D?null:el('section',{class:'outline-link-panel','aria-label':'Mặt bằng hình thoi'},
   el('div',{class:'row'},el('strong',{},'Mặt bằng hình thoi · Địa hình và đường hầm'),surfaceMode),surfaceControls);
  function createDraft(){
