@@ -1,6 +1,6 @@
 import {miniatureHouseHeadroom} from './miniatureHouse.js';
 import {drawSurfaceTerrain,surfaceTerrainTile,tunnelSurfaceWalls} from './surfaceContours.js';
-import {drawOutlineWater,drawRaisedHills,hillCoversWall} from './outlineWater.js';
+import {drawOutlineWater,drawRaisedHills,hillCoversWall,collisionOverlayMask,drawRegionCollision,fullCollisionTile} from './outlineWater.js';
 import {campaignStart,mapLinkLanding} from './mapLinks2d.js';
 import {bridgeHeight,bridgeRails,drawSettlementBridge,pickBridge} from './settlementBridge.js';
 import {tiledDepth} from './tiledScene.js';
@@ -505,8 +505,11 @@ export function play2D(o){
     if(dbgMode||window.__dbg){cx.save();const Tq=ISO?((x,y)=>[pX(x,y),pY(x,y)]):((x,y)=>[ox1+x*s,oy1+y*s]);
       if(collision.floor)drawFloorCollision(cx,collision.floor,Tq,w,h,dbgMode===2||window.__dbg);
       else if(dbgMode===2||window.__dbg){cx.fillStyle='rgba(40,220,90,.2)';cx.beginPath();for(const [a,b] of [[0,0],[W,0],[W,H],[0,H]]){const q=Tq(a,b);cx.lineTo(q[0],q[1]);}cx.closePath();cx.fill();}
+      const regionMask=collisionOverlayMask(CF.outline,W,H);
       cx.save();if(collision.floor)clipOutline(cx,collision.floor,Tq);
-      cx.fillStyle='rgba(255,40,40,.5)';for(let i=0;i<W*H;i++)if(collision.tileBlocked(i)){const x=i%W,y=(i/W)|0;cx.beginPath();for(const [a,b] of [[x,y],[x+1,y],[x+1,y+1],[x,y+1]]){const q=Tq(a,b);cx.lineTo(q[0],q[1]);}cx.closePath();cx.fill();}
+      cx.fillStyle='rgba(255,40,40,.5)';for(let i=0;i<W*H;i++)if(collision.tileBlocked(i)&&!regionMask[i]){const x=i%W,y=(i/W)|0;if(!fullCollisionTile(collision.floor,x,y))continue;cx.beginPath();for(const [a,b] of [[x,y],[x+1,y],[x+1,y+1],[x,y+1]]){const q=Tq(a,b);cx.lineTo(q[0],q[1]);}cx.closePath();cx.fill();}
+      drawRegionCollision(cx,CF.outline?.waterZones,Tq);
+      drawRegionCollision(cx,CF.outline?.hillZones||CF.outline?.hillRegions?.map(region=>region.loops),Tq);
       cx.restore();cx.fillStyle='rgba(255,40,40,.30)';cx.strokeStyle='#ff8a8a';cx.lineWidth=1.5;for(const q of ZS){if(q.k==='line'){cx.save();cx.strokeStyle='rgba(255,40,40,.5)';cx.lineWidth=(q.th||.6)*s;cx.lineJoin='round';zPath(cx,q,Tq);cx.stroke();cx.restore();}else{zPath(cx,q,Tq);cx.fill();cx.stroke();}}
       for(const q of placementZones){
         cx.fillStyle=q.estimated===false?'rgba(255,40,40,.5)':'rgba(255,170,45,.45)';
