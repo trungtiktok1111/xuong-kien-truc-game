@@ -6,7 +6,7 @@ import {drawAssemblyGuides} from './assemblyGuides.js';
 import {stonePavingSheets} from './stonePaving.js';
 import {applyOutlinePropEdits,arrangementLayer,canArrangeProp,propFootprint,propPlacement,propGroup,propGroupId,transformPropGroup,scaleProp} from './outlinePropPlacement.js';
 import {drawSurfaceTerrain,surfaceTerrainTile,tunnelSurfaceWalls} from './surfaceContours.js';
-import {rasterWater,drawOutlineWater} from './outlineWater.js';
+import {rasterWater,drawOutlineWater,drawOutlineHills} from './outlineWater.js';
 import {outlineHeight} from './outlineAnchors.js';
 import {surfaceLevelById} from './surfaceLibrary.js';
 import {planSurface,surfaceReachable,surfaceKinds,surfaceHash,surfaceProfiles} from './surfaceTerrain.js';
@@ -204,6 +204,7 @@ export function init2D(root,A){
     if(!AG){const wc=B.SL.filter(q=>(dec(q.v).f&4));if(wc.length)shore(cx,wc,(x,y)=>g2s(x,y),S);}
     if(geo)cx.restore();
     if(vis[0])drawOutlineWater(cx,M.cfg.outline?.waterZones,g2s);
+    if(vis[0])drawOutlineHills(cx,M.cfg.outline?.hillZones,g2s);
     const bridge=M.cfg.settlement?.plan?.bridge;
     if(vis[2])drawSettlementBridge(cx,bridge,g2s,S);
     const tunnelGeo=vis[2]&&M.cfg.outline?.surface?tunnelSurfaceWalls(M.w,M.h,M.cfg.outline.surface,AG,!!M.cfg.outlineTemplate):null;
@@ -3777,7 +3778,8 @@ export function init2D(root,A){
     if(same&&!stamps.length){
       preset.cfg.outline={...outline,floorCollision:true};
       const water=rasterWater(outline.waterZones,w,h);
-      for(let i=0;i<water.length;i++)if(water[i])preset.blk[i]=1;
+      const hills=rasterWater(outline.hillZones,w,h);
+      for(let i=0;i<water.length;i++)if(water[i]||hills[i])preset.blk[i]=1;
       return preset;
     }
     return buildOutlineMap(outline,w,h,{...level,sample:null,goal:null},target,stamps,false,preset,origin);
@@ -3812,6 +3814,7 @@ export function init2D(root,A){
   function paintOutline(m,outline,mask,fill,updateCollision,oldMask,stamps=[],source=null,palette=sheets){
     const {w,h}=m;
     const water=rasterWater(outline.waterZones,w,h);
+    const hills=rasterWater(outline.hillZones,w,h);
     const groundCover=(x,y,i)=>mask[i]||x>0&&mask[i-1]||x+1<w&&mask[i+1]||y>0&&mask[i-w]||y+1<h&&mask[i+w];
     const phase=(v,x,y)=>{const sid=stonePhase(v,0,palette);return sid===null?v:phaseTile(sid,x,y);};
     if(source){
@@ -3836,7 +3839,7 @@ export function init2D(root,A){
         const wasOutside=oldMask&&!oldMask[i];
         m.blk[i]=!mask[i]||(m.blk[i]&&!wasOutside)?1:0;
       }
-      if(water[i])m.blk[i]=1;
+      if(water[i]||hills[i])m.blk[i]=1;
     }
   }
   let outdoorGround,outdoorStone;
@@ -4017,10 +4020,11 @@ export function init2D(root,A){
     if(level?.sample)return buildBuiltinOutline(level,outline,w,h,target,stamps,origin);
     const mask=rasterOutline(outline.loops,w,h);
     const water=rasterWater(outline.waterZones,w,h);
+    const hills=rasterWater(outline.hillZones,w,h);
     const index=p=>p&&p[0]>=0&&p[0]<w&&p[1]>=0&&p[1]<h?p[1]*w+p[0]:-1;
     const shift=p=>p&&[p[0]-origin[0],p[1]-origin[1]];
     const proposed=index(shift(level?.start)),goal=index(shift(level?.goal));
-    const requestedStart=mask[proposed]&&!water[proposed]?proposed:mask.findIndex((v,i)=>v&&!water[i]);
+    const requestedStart=mask[proposed]&&!water[proposed]&&!hills[proposed]?proposed:mask.findIndex((v,i)=>v&&!water[i]&&!hills[i]);
     if(requestedStart<0)throw Error('Hình chưa có ô nào đi được.');
     const c=defCfg();c.view='iso';c.proj=level?'iso':M.cfg.proj||'iso';c.win='explore';
     if(level)c.outlineTemplate=level.id;
