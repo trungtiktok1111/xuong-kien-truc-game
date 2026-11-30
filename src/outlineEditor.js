@@ -102,9 +102,15 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  let W=map.w,H=map.h,origin=[0,0];
  const copy=loops=>JSON.parse(JSON.stringify(loops));
  const original=copy(map.cfg.outline?.loops||[]);
- let surface=is3D?null:structuredClone(map.cfg.outline?.surface||null);
+ const isTunnelTemplate=map.cfg.outlineTemplate==='da-xoay-goc'||outlineLevels.some(level=>level.id===map.cfg.outlineTemplate&&
+  ['Hầm ngục','Bố cục phức tạp'].includes(level.group));
+ const savedTunnel=isTunnelTemplate&&original.length?{
+  ...newSurface('blank'),baseKind:'void',patches:[{bounds:[0,0,W,H],
+   shapes:[{kind:'dungeon',loops:original.map(loop=>loop.map(([x,y])=>[x*100/W,y*100/H]))}]}]
+ }:null;
+ let surface=is3D?null:structuredClone(map.cfg.outline?.surface||savedTunnel||surfaceFromLevel(surfaceLevels[0]));
  let drawnSurface=null,armedSurfacePiece=null,surfaceTurn=0;
- let loops=copy(original),stamps=[],pending=[],mode='select',picked=-1,drag=null;
+ let loops=surface?diamondOutline(W,H):copy(original),stamps=[],pending=[],mode='select',picked=-1,drag=null;
  const savedPieces=is3D?null:map.cfg.outline?.planPieces;
  let baseLoops=copy(savedPieces?.base||original),pieces=copy(savedPieces?.items||[]),pickedPiece=null;
  function rebuildPieces(){
@@ -1117,6 +1123,14 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   return {tiles,filter,cards};
  }
  const outdoor=surfaceCatalog(dock?[]:surfaceLevels,loadOutdoorLevel,surfaceFromLevel);
+ if(savedTunnel&&!dock){
+  const icon=el('canvas',{width:92,height:58,'aria-hidden':'true'});
+  drawSurfaceTerrain(icon.getContext('2d'),46,29,{...savedTunnel,patches:savedTunnel.patches.map(p=>({...p,bounds:[0,0,46,29]}))},(x,y)=>[x*2,y*2],{sketch:true});
+  outdoor.cards.prepend(el('button',{type:'button',class:'outline-template',onclick:()=>{
+   record();surface=structuredClone(savedTunnel);W=map.w;H=map.h;loops=diamondOutline(W,H);
+   surfaceBrush.value='dungeon';armedSurfacePiece=null;levelDraft=null;pieces=[];stamps=[];resetGridView();select('select');
+  }},icon,el('strong',{},'Đường hầm đang có'),el('small',{},'Giữ nguyên bố cục cũ · toàn màn hình thoi')));
+ }
  const outdoorPieces=surfaceCatalog(dock?[]:surfacePieces,item=>{armedSurfacePiece=item;surfaceBrush.value=item.terrain||'plain';draw();},item=>{
   const bounds=[0,0,46,29];
   const underlay=item.id==='bridge'?[{kind:'river',bounds:[15,0,31,29]}]:[];
@@ -1723,8 +1737,9 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    el('div',{class:'row'},zipPicker,deleteZip,deleteAllZips)),
   el('div',{class:'row'},el('label',{},'Cỡ viên gạch nền ',floorScale),el('label',{},matchJoints,' Tự khớp mạch')),
   el('div',{class:'outline-stage-controls'},...layerControls.map(row=>row.element)));
- const surfaceBrush=el('select',{'aria-label':'Loại vùng cần ráp'},...surfaceTypes
+ const surfaceBrush=el('select',{'aria-label':'Loại vùng cần ráp'},...surfaceTypes.filter(([key])=>key!=='void')
   .map(([key,label])=>el('option',{value:key},label)));
+ if(surface)surfaceBrush.value=savedTunnel?'dungeon':surfaceLevelById.get(surface.layout)?.terrain||'plain';
  const terrainImage=el('input',{type:'file',accept:'image/png,image/jpeg,image/webp','aria-label':'Ảnh nền cho loại vùng đang chọn'});
  terrainImage.onchange=async()=>{
   const file=terrainImage.files?.[0];if(!file||!surface)return;
@@ -1783,8 +1798,8 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   el('div',{class:'row'},el('label',{},'Ảnh nền cho loại vùng ',terrainImage),B('Bỏ ảnh loại vùng',()=>{
    if(!surface)return;const textures={...surface.textureByKind};delete textures[surfaceBrush.value];changeSurface({textureByKind:textures});
   })),el('p',{class:'hint'},'Gắn ảnh để trải tự động trên mọi ô cùng loại. Chọn Tô vùng bằng tay rồi kéo trên lưới để quyết định nơi trải.'));
- const surfacePanel=is3D?null:el('section',{class:'outline-link-panel','aria-label':'Mặt đất'},
-  el('div',{class:'row'},el('strong',{},'Mặt đất'),surfaceMode),surfaceControls);
+ const surfacePanel=is3D?null:el('section',{class:'outline-link-panel','aria-label':'Mặt bằng hình thoi'},
+  el('div',{class:'row'},el('strong',{},'Mặt bằng hình thoi · Địa hình và đường hầm')),surfaceControls);
  function createDraft(){
   return runAction(async()=>{
    if(!loops.length)throw Error('Hãy tạo đường bao hoặc chọn một màn mẫu.');
@@ -1838,7 +1853,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  const plan=el('section',{class:'outline-plan-page'},
   el('div',{class:'outline-layout'},toolRail,drawingArea,library));
  const outlineDimensions=el('details',{open:''},el('summary',{},'Kích thước sàn, tường và vùng chặn'),footer);
- const settings=el('section',{class:'outline-settings-page'},linkPanel,guideBox('outline',appGuides.outline),outlineDimensions);
+ const settings=el('section',{class:'outline-settings-page'},guideBox('outline',appGuides.outline),outlineDimensions);
  library.append(editShape);
  let layoutObserver;
  if(dock){
