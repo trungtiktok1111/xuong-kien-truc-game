@@ -6,7 +6,7 @@ import {diamondOutline,newSurface,planSurface,surfaceFromLevel,surfaceTypes,surf
 import {WALL_THICKNESS,WALL_MIN_THICKNESS,WALL_MAX_THICKNESS,outlineWallRuns,outlineWallSections} from './wall2d.js';
 import {DEFAULT_OUTLINE_WALL_HEIGHT,fitDraftGrid} from './outlineGrid.js';
 import {captureOutlineTiles,placeOutlineTiles} from './outlineMaterials.js';
-import {levelLibrary} from './outlineLevels.js';
+import {levelLibrary,fullTunnelHall} from './outlineLevels.js';
 import {play2D} from './play2d.js';
 import {play3D} from './play3d.js';
 import {fitGate3D,inOutline} from './outline3d.js';
@@ -98,7 +98,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  const is3D=editor.kind==='3d';
  const map=editor.map(),minSide=is3D?16:4,maxSide=is3D?320:MAX_MAP_SIDE;
  let propEdits=structuredClone(map.cfg.outline?.propEdits||[]);
- const outlineLevels=dock?[]:levelLibrary(editor.builtinOutlineSample());
+ const outlineLevels=dock?[]:[fullTunnelHall(map.w,map.h),...levelLibrary(editor.builtinOutlineSample())];
  let W=map.w,H=map.h,origin=[0,0];
  const copy=loops=>JSON.parse(JSON.stringify(loops));
  const original=copy(map.cfg.outline?.loops||[]);
