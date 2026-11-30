@@ -40,7 +40,7 @@ test('independent surface patches can add new water and reopen a crossing',()=>{
 
 test('every named surface layout has unique repeatable terrain and no authored start or goal',()=>{
  const signatures=new Set();
- for(const level of surfaceLevels){
+ for(const level of surfaceLevels.filter(level=>level.group!=='Đường hầm')){
   const {w,h}=level,spec=surfaceFromLevel(level);
   const plan=planSurface(w,h,spec);
   assert.equal(level.start,undefined,level.name);
@@ -52,8 +52,25 @@ test('every named surface layout has unique repeatable terrain and no authored s
   signatures.add(signature);
  }
  assert.equal(signatures.size,25);
- assert.equal(new Set(surfacePieces.map(item=>item.id)).size,39);
+ assert.equal(new Set(surfacePieces.map(item=>item.id)).size,surfacePieces.length);
+ assert.equal(surfacePieces.filter(piece=>piece.group!=='Đường hầm').length,39);
  assert.ok(surfacePieces.every(piece=>piece.shapes.every(shape=>shape.kind===piece.terrain)));
+});
+
+test('tunnel paths remain reusable over a full diamond and the outside of dungeon samples is black and blocked',()=>{
+ const tunnel=surfaceLevels.find(level=>level.group==='Đường hầm');
+ const path=surfacePieces.find(piece=>piece.group==='Đường hầm');
+ assert.ok(tunnel&&path);
+ const plan=planSurface(tunnel.w,tunnel.h,surfaceFromLevel(tunnel));
+ assert.ok(plan.tiles.includes(K.void));
+ assert.ok(plan.tiles.includes(K.dungeon));
+ assert.ok(plan.blocked.some(Boolean));
+ for(const base of ['forest','mountain','sea','plain']){
+  const terrain=surfaceLevels.find(level=>level.id==='terrain-'+base+'-full');
+  const combined=planSurface(terrain.w,terrain.h,{...surfaceFromLevel(terrain),patches:[{piece:path.id,bounds:[0,0,terrain.w,terrain.h]}]});
+  assert.ok(combined.tiles.includes(K.trail),base);
+  assert.ok(Array.from(combined.tiles).some((kind,i)=>kind===K.trail&&!combined.blocked[i]),base);
+ }
 });
 
 test('a quarter turn rotates a shaped stamp and the sea requires a dedicated bridge',()=>{
