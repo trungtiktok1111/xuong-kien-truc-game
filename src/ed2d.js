@@ -74,7 +74,7 @@ export function init2D(root,A){
     if(x!==lt){lt=x;hb.innerHTML=x;}},300);}
 
   // ===== dữ liệu =====
-  const defCfg=()=>({hp:5,spd:4.2,dmg:1,rng:1.35,hero:{sid:2,idx:88},win:'auto'});
+  const defCfg=()=>({hp:5,spd:4.2,dmg:1,rng:1.35,hero:{sid:2,idx:88},win:'explore'});
   const newMap=(w,h)=>({w,h,layers:[0,1,2,3].map(()=>new Array(w*h).fill(0)),blk:new Array(w*h).fill(0),ents:[],cfg:defCfg()});
   const clone=m=>({name:m.name,w:m.w,h:m.h,layers:m.layers.map(l=>l.slice()),blk:m.blk.slice(),ents:JSON.parse(JSON.stringify(m.ents||[])),cfg:Object.assign(defCfg(),JSON.parse(JSON.stringify(m.cfg||{})))});
   function pushUndo(){undo.push(clone(M));if(undo.length>40)undo.shift();redo=[];}
@@ -2650,7 +2650,6 @@ export function init2D(root,A){
         physicalHeightField('Cao khi đứng',C,'playerHeight',actorHeights(C).standing),
         physicalHeightField('Cao khi cúi',C,'crouchHeight',actorHeights(C).crouching,actorHeights(C).standing),
         fld('Máu người chơi',C,'hp','number',{min:1,max:99}),fld('Tốc độ đi (ô/s)',C,'spd','number',{min:1,max:10,step:.1}),fld('Sát thương đòn đánh',C,'dmg','number',{min:1,max:99}),fld('Tầm đánh (ô)',C,'rng','number',{min:.5,max:4,step:.05}),
-        el('div',{class:'row'},el('span',{class:'lbl'},'Điều kiện thắng'),(()=>{const s=el('select',{class:'num'},el('option',{value:'auto'},'Tự động'),el('option',{value:'kill'},'Diệt hết quái'),el('option',{value:'goal'},'Chạm đích'),el('option',{value:'both'},'Diệt hết quái + chạm đích'));s.value=C.win;s.onchange=()=>{C.win=s.value;after();};return s;})()),
         el('div',{class:'lbl'},'Hình nhân vật chính:'),picker(()=>C.hero,t=>{C.hero=t;}),animPick(C,'heroAnim',M.cfg,after,'Hoạt ảnh nhân vật chính')));
       }
     }
@@ -3462,7 +3461,7 @@ export function init2D(root,A){
       MAPS.length<2?el('p',{class:'hint'},'Thêm màn thứ hai trong Màn & cửa để nối cổng.'):null);
   }
   function switchMap(i){if(i===curMap||!MAPS[i])return;syncCur();curMap=i;M=clone(MAPS[i]);undo=[];redo=[];selId=null;inventoryGroup='';inventoryId='';inventoryMoving=false;after();fit();draw();}
-  function mkMap(w,h,name,cfg){const m=newMap(w,h);m.name=name;m.cfg=cfg;const sx=Math.floor(w/2),sy=Math.floor(h/2);m.ents.push({id:'s'+Date.now().toString(36),t:'start',x:sx,y:sy,name:'Xuất phát',tile:null});return m;}
+  function mkMap(w,h,name,cfg){const m=newMap(w,h);m.name=name;m.cfg={...cfg,win:'explore'};return m;}
   const mapName=i=>(i===curMap?M.name:(MAPS[i]&&MAPS[i].name))||('Màn '+(i+1));
   function pickDoorArrival(door){
     if(!Number.isInteger(door.to)||!MAPS[door.to]){toast('Chọn màn đích trước, rồi mới chọn ô đến.');return;}
@@ -3515,8 +3514,7 @@ export function init2D(root,A){
       el('div',{class:'row'},width,'×',height,btn('Đổi kích thước',()=>{
         try{resizeOutlineGrid(+width.value,+height.value);}catch(e){toast(e.message);}
       }))));
-    body.append(el('div',{class:'lbl',style:'margin-top:8px'},'ĐẶT LÊN BẢN ĐỒ (chạm ô để đặt, chạm lại để chọn/kéo)'),
-      el('div',{class:'row'},['start','door','goal'].map(k=>btn(OT[k][0]+' '+OT[k][1],()=>{objType=k;tool='obj';draw();},(tool==='obj'&&objType===k)?'on':''))));
+    body.append(el('p',{class:'hint'},'Giai đoạn này chỉ dựng mặt bằng, địa hình và vật liệu. Các đối tượng chơi sẽ được bổ sung khi thiết kế game.'));
     {const vbox=el('div',{style:'border:1px solid #d9a066;border-radius:10px;padding:8px;margin-top:8px;background:#26201a'}),vl=el('div',{style:'display:flex;flex-wrap:wrap;gap:4px;margin-top:6px'}),rc=el('div',{style:'display:flex;gap:4px;margin-top:6px'}),sv=el('select',{class:'num',style:'max-width:100%',onchange:async e=>{vl.textContent='Đang nạp…';try{const it=await ensureVat(e.target.value);vl.textContent='';window.__gvs=e.target.value;vl._it=it;vl._r();}catch(x){vl.textContent='Lỗi nạp: '+x.message;}}},el('option',{value:''},'— chọn bộ vật thể —'));
       vatIndex().then(L=>{sv.append(el('option',{value:'mine'},'📁 Của tôi (ảnh đã nạp, tự phân loại)'));for(const o of L){const op=el('option',{value:o.id},o.name+' ('+o.n+')');if(o.id===window.__gvs)op.selected=true;sv.append(op);}if(window.__gvs)sv.onchange({target:{value:window.__gvs}});});
       window.__vr=window.__vr||'obj';vl._r=()=>{vl.textContent='';const pn=window.__vr==='pn';(vl._it||[]).filter(q=>pn?q.role==='Phủ nền':(q.role!=='Mái/cửa'&&q.role!=='Phủ nền')).forEach(q=>vl.append(btn(q.name+(q.role==='Hạ tầng'?' ⛓':''),()=>{vatSel=q;objType='deco';tool='obj';draw();},(vatSel&&vatSel.name===q.name&&vatSel.tile.sid===q.tile.sid)?'on':'')));if(!vl.childNodes.length)vl.textContent=pn?'Bộ này chưa có phủ nền — tải ảnh họa tiết/hiệu ứng nền lên, app tự xếp vào đây.':'Bộ này không có vật thể.';};
@@ -3715,7 +3713,8 @@ export function init2D(root,A){
   }
   async function startSample(meta){
     const sample=builtinOutlineSample();
-    const map={name:meta.title,w:sample.w,h:sample.h,layers:sample.layers,blk:sample.collision,ents:sample.ents,cfg:{...sample.cfg,outlineTemplate:DA_XOAY_LEVEL}};
+    const map={name:meta.title,w:sample.w,h:sample.h,layers:sample.layers,blk:sample.collision,
+      ents:sample.ents.filter(e=>e.t==='deco'),cfg:{...sample.cfg,win:'explore',outlineTemplate:DA_XOAY_LEVEL}};
     await restoreProject({format:'xuong-project-1',meta,cur:0,maps:[map],sheets:sample.sheets.slice(4),tags:sample.tags});
   }
   async function loadBuiltinSheet(source,target){
@@ -3745,7 +3744,7 @@ export function init2D(root,A){
     for(const sh of sample.sheets.slice(4))ids.push(await loadBuiltinSheet(sh,target));
     const remap=tile=>({...tile,sid:ids[tile.sid]});
     const preset=clone({name:level.name,w:sample.w,h:sample.h,layers:sample.layers,
-      blk:sample.collision,cfg:sample.cfg,ents:sample.ents});
+      blk:sample.collision,cfg:{...sample.cfg,win:'explore'},ents:sample.ents.filter(e=>e.t==='deco')});
     preset.cfg.outlineTemplate=level.id;
     if(preset.cfg.hero)preset.cfg.hero=remap(preset.cfg.hero);
     for(const e of preset.ents)if(e.tile)e.tile=remap(e.tile);
@@ -3826,7 +3825,7 @@ export function init2D(root,A){
       m.blk[i]=Number(plan.blocked[i]||!!(former&&m.blk[i]&&!former[i]));
     }
     const generated=[];
-    if(spec.finish!==false&&plan.trees.length){
+    if(spec.autoScenery===true&&spec.finish!==false&&plan.trees.length){
       const rock=await loadBuiltinSheet(outdoorStone??=surfaceRock(),target);
       const props=await Promise.all([vatPack('thieu-lam').catch(()=>null),vatPack('kenney-nong-trai').catch(()=>null)]);
       const leaf=new Map();
@@ -3845,7 +3844,7 @@ export function init2D(root,A){
           walk:false,col:tree?[{k:'circle',x:0,y:0,r:.20}]:[],surfaceGenerated:true});
       }
     }
-    if(spec.finish!==false&&plan.houseLots.length){
+    if(spec.autoScenery===true&&spec.finish!==false&&plan.houseLots.length){
       const farm=kenneyOutlinePacks.find(p=>p[0]==='farm');
       const kit=await loadBuiltinOutlinePack(farm,{floorScale:1,matchJoints:false});
       const house=kit.houses?.[0];
@@ -3912,6 +3911,7 @@ export function init2D(root,A){
     }else validateResize(w,h);
     const m=origin.some(Boolean)?rebaseOutlineSource(M,w,h,origin,curMap):
       w===M.w&&h===M.h?clone(M):resizedMap(M,w,h);
+    if(outline.surface){m.ents=m.ents.filter(e=>e.t==='deco'&&!e.surfaceGenerated);m.cfg.win='explore';}
     if(outline.surface&&(!m.cfg.outline?.surface||outline.surface.finish===false)){
       m.ents=m.ents.filter(e=>!(e.outlineAutoProp||e.outlineAutoHouse||e.outlineCast)&&(!e.wallId?.startsWith('outline:')||isMapLink(e)));
     }
@@ -3942,7 +3942,6 @@ export function init2D(root,A){
       if(arrivals.some(([x,y])=>!walk.free(x,y,.28)))throw Error('Địa hình mới chặn điểm đến của một cổng nối. Hãy chọn Tạo màn mới hoặc điều chỉnh khu vực đó.');
       if(m.ents.some(e=>isMapLink(e)&&!walk.free(e.x+.5,e.y+.5,.28)&&!e.wallId))
         throw Error('Địa hình mới chặn một cổng nối. Hãy tạo màn mới hoặc giữ nền ở vị trí cổng.');
-      placeSurfaceMarkers(m,plan,walk);
     }
     const dressing=surfaceDressing(m,await prepareOutlineDressing(m,prepared,materials,arrivals));
     const placementZones=automaticPaintZones(m,makePaintLookup(prepared));
@@ -3979,11 +3978,12 @@ export function init2D(root,A){
     const proposed=index(shift(level?.start)),goal=index(shift(level?.goal));
     const requestedStart=mask[proposed]?proposed:mask.indexOf(1);
     if(requestedStart<0)throw Error('Hình chưa có ô nào đi được.');
-    const c=defCfg();c.view='iso';c.proj=level?'iso':M.cfg.proj||'iso';c.win='goal';
+    const c=defCfg();c.view='iso';c.proj=level?'iso':M.cfg.proj||'iso';c.win='explore';
     if(level)c.outlineTemplate=level.id;
     else if(M.layers[0].some(Boolean)){c.smooth=M.cfg.smooth;c.hero={...M.cfg.hero};c.anims=M.cfg.anims;c.heroAnim=M.cfg.heroAnim;c.outlineHero=M.cfg.outlineHero;c.beforeOutlineHero=M.cfg.beforeOutlineHero;c.playerHeight=M.cfg.playerHeight;c.crouchHeight=M.cfg.crouchHeight;}
     const name=outline.surface?(surfaceLevelById.get(outline.surface.layout)?.name||surfaceProfiles[outline.surface.profile].name):level?.name||'Màn '+(MAPS.length+1)+' · Đường bao';
     const fresh=mkMap(w,h,name,c);
+    fresh.ents=[];
     const place=i=>({x:i%w,y:Math.floor(i/w)});
     if(sourcePreset&&origin.some(Boolean))sourcePreset=rebaseOutlineSource(sourcePreset,w,h,origin);
     if(sourcePreset){
@@ -4010,23 +4010,7 @@ export function init2D(root,A){
       fill=enc(await loadBuiltinSheet({name:'Đường bao · '+level.name,tw:16,margin:0,url:tile.toDataURL()},target),0);
     }
     paintOutline(fresh,outline,mask,fill||await stoneTile(target),true,null,stamps,source,target);
-    if(outline.surface){
-      const plan=await installSurface(fresh,target);
-      placeSurfaceMarkers(fresh,plan,linkWalkability(fresh,automaticPaintZones(fresh,makePaintLookup(target))));
-      return fresh;
-    }
-    const walk=linkWalkability(sceneForPlay(fresh,c,makePaintLookup(target)));
-    const start=safeMapEntry(fresh,walk,place(requestedStart));
-    if(!start)throw Error('Cần ít nhất hai ô sàn liền nhau, đủ rộng để nhân vật đi qua. Hãy mở rộng sàn hoặc hành lang.');
-    placeMapEntry(fresh,start);
-    const route=walk.component(start),reachable=new Set(route.map(({x,y})=>y*w+x));
-    const first=start.y*w+start.x;
-    const end=goal!==first&&reachable.has(goal)?goal:route.at(-1).y*w+route.at(-1).x;
-    fresh.ents.push({id:'goal-'+Date.now().toString(36),t:'goal',...place(end),name:'Đích',tile:null});
-    for(const p of level?.chests||[]){
-      const i=index(shift(p));
-      if(reachable.has(i)&&i!==first&&i!==end)fresh.ents.push({id:'chest-'+i,t:'chest',...place(i),name:'Rương',tile:null});
-    }
+    if(outline.surface){await installSurface(fresh,target);return fresh;}
     return fresh;
   }
   const outlinePackCache=new Map();
