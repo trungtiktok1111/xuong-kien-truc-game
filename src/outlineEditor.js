@@ -1136,10 +1136,28 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    for(const [tile,item] of tiles)tile.hidden=filter.value!=='Tất cả'&&item.group!==filter.value;
    cards.scrollTop=0;
   };
+  function preview(ctx,item){
+   ctx.fillStyle=item.baseKind==='void'?'#030405':'#263845';
+   ctx.fillRect(0,0,92,58);
+   ctx.save();ctx.scale(.92,.58);
+   for(const shape of item.shapes){
+    ctx.beginPath();
+    if(shape.box){const [x,y,w,h]=shape.box;ctx.rect(x,y,w,h);}
+    else if(shape.oval){const [x,y,rx,ry]=shape.oval;ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);}
+    else if(shape.loops)for(const loop of shape.loops){
+     loop.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
+    }
+    else if(shape.xy){const points=shape.xy;for(let i=0;i<points.length;i+=2)
+     i?ctx.lineTo(points[i],points[i+1]):ctx.moveTo(points[i],points[i+1]);}
+    ctx.fillStyle=surfaceTypes.find(([kind])=>kind===shape.kind)?.[2]||'#849c90';
+    if(shape.xy){ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=shape.width||4;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();}
+    else ctx.fill('evenodd');
+   }
+   ctx.restore();
+  }
   for(const item of items){
    const icon=el('canvas',{width:92,height:58,'aria-hidden':'true'}),ctx=icon.getContext('2d');
-   const spec=makeSpec(item),w=46,h=29,plan=planSurface(w,h,spec);
-   drawSurfaceTerrain(ctx,w,h,spec,(x,y)=>[x*2,y*2],{sketch:true});
+   preview(ctx,item);
    const tile=el('button',{type:'button',class:'outline-template',onclick:()=>onChoose(item)},icon,
     el('strong',{},item.name),item.w?el('small',{},item.w+' × '+item.h+' ô'):null);
    if(!item.w){
