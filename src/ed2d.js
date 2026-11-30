@@ -3343,6 +3343,14 @@ export function init2D(root,A){
       if(sample){await importJSON(sample.textContent);M.name='Hầm ngục Đá Xoáy';M.cfg.outlineTemplate=DA_XOAY_LEVEL;fixBuiltinGate(M);syncCur();grid=false;}
     }
     for(const m of [...MAPS,M])if(m.cfg?.outlineTemplate===DA_XOAY_LEVEL)fixBuiltinGate(m);
+    // Saved floor plans from earlier versions carried automatically authored game actors.
+    // The floor plan remains; gameplay entities are reserved for a later authoring phase.
+    for(const m of MAPS)if(m.cfg?.outline){
+      m.ents=(m.ents||[]).filter(e=>e.t==='deco');
+      m.cfg.win='explore';
+    }
+    if(MAPS[curMap]?.cfg?.outline)M=clone(MAPS[curMap]);
+    void save();
     stamp={w:1,h:1,multi:false,tiles:[0]};if(desktop())act=0;draw();
     // Optional network packs must not delay the first usable map.
     void (async()=>{
