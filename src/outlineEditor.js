@@ -189,6 +189,11 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   el('option',{value:'add'},'Thêm sàn'),el('option',{value:'cut'},'Khoét lỗ'),el('option',{value:'water'},'Mặt nước'),el('option',{value:'hill'},'Đồi núi'),el('option',{value:'replace'},'Thay bản nháp'));
  const hillHeightInput=el('input',{type:'number',min:1,max:12,step:1,value:4,'aria-label':'Chiều cao đồi núi (ô)',class:'outline-num'});
  const hillHeightLabel=el('label',{},'Cao ',hillHeightInput,' ô');
+ const hillHeightPanel=el('div',{class:'outline-hill-height-panel',style:'position:absolute;z-index:8;display:none;padding:8px 10px;border:1px solid #c5c7a5;border-radius:8px;background:#1a2931;color:#f5ead0;box-shadow:0 5px 18px #000a;white-space:nowrap;pointer-events:auto'},
+  el('strong',{},'Đồi núi · '),B('−',()=>{hillHeightInput.value=hillHeight(+hillHeightInput.value-1);hillHeightInput.onchange();}),
+  hillHeightLabel,B('+',()=>{hillHeightInput.value=hillHeight(+hillHeightInput.value+1);hillHeightInput.onchange();}),
+  B('×',()=>{pickedPiece=null;draw();}));
+ hillHeightPanel.onpointerdown=e=>e.stopPropagation();
  hillHeightInput.onchange=()=>{
   hillHeightInput.value=hillHeight(hillHeightInput.value);
   if(pickedPiece&&pieces.some(piece=>piece.id===pickedPiece&&piece.operation==='hill')){
@@ -290,7 +295,15 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   if(levelDraft)levelHint.textContent=levelDraft.description;
   else levelHint.textContent='Bấm một màn để xem bố cục, chơi thử hoặc tạo bản sao.';
   for(const [id,tile] of templateTiles)tile.setAttribute('aria-pressed',String(id===placement?.template?.id));
-  hillHeightLabel.hidden=operation.value!=='hill'&&!pieces.some(piece=>piece.id===pickedPiece&&piece.operation==='hill');
+  const hillPiece=pieces.find(piece=>piece.id===pickedPiece&&piece.operation==='hill');
+  hillHeightPanel.style.display=hillPiece?'block':'none';
+  if(hillPiece&&canvas.clientWidth){
+   const points=hillPiece.loops.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+   const left=xp((Math.min(...xs)+Math.max(...xs))/2)*canvas.clientWidth/canvas.width;
+   const top=yp(Math.min(...ys))*canvas.clientHeight/canvas.height;
+   hillHeightPanel.style.left=Math.max(8,Math.min(canvas.clientWidth-235,left+8))+'px';
+   hillHeightPanel.style.top=Math.max(8,Math.min(canvas.clientHeight-48,top-50))+'px';
+  }
   c.beginPath();
   for(const loop of loops){points(loop);c.closePath();}
   c.fillStyle=levelDraft?.color||map.cfg.outline?.color||'#607c75';c.fill('evenodd');
@@ -656,8 +669,8 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  }
  function choosePlanPiece(items,p,pointerId){
   const choose=item=>{
-   pickedPiece=item.id;picked=-1;draw();
    if(item.operation==='hill')hillHeightInput.value=hillHeight(item.height);
+   pickedPiece=item.id;picked=-1;draw();
    if(pointerId!=null){
     drag={piece:item,start:p,snapshot:draft()};
     canvas.setPointerCapture?.(pointerId);
@@ -1000,7 +1013,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    B('Xoay hình đã chọn',()=>transformPicked(1,(Number(userAngle.value)||0)*Math.PI/180)),
    B('Xoay cả bản đồ',()=>rotateAll(Number(userAngle.value)||0))));
  undoButton=B('Hoàn tác',()=>travel(undo,redo));redoButton=B('Làm lại',()=>travel(redo,undo));
- const setup=el('div',{class:'row outline-setup'},el('label',{},'Cách đặt ',operation),hillHeightLabel,el('label',{},snap,' Bám 1 ô'),
+ const setup=el('div',{class:'row outline-setup'},el('label',{},'Cách đặt ',operation),el('label',{},snap,' Bám 1 ô'),
   undoButton,redoButton,B('Khôi phục lúc mở',()=>{
    record();loops=map.cfg.outline?.surface?[]:copy(original);baseLoops=copy(savedPieces?.base||original);pieces=copy(savedPieces?.items||[]);pickedPiece=null;surface=null;stamps=[];gates=structuredClone(map.cfg.outline?.gates||[]);removedWalls=structuredClone(map.cfg.outline?.removedWalls||[]);wallOverrides=structuredClone(map.cfg.outline?.wallOverrides||{});W=map.w;H=map.h;origin=[0,0];levelDraft=null;
    front.value=map.cfg.outline?.front??DEFAULT_OUTLINE_WALL_HEIGHT;rear.value=map.cfg.outline?.rear??DEFAULT_OUTLINE_WALL_HEIGHT;thickness.value=map.cfg.outline?.thickness??WALL_THICKNESS;collision.checked=map.cfg.outline?.floorCollision!==false;
@@ -1938,7 +1951,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  ov.addEventListener('change',()=>{edited=true;});
  const workspaceTitle=el('h2',{},is3D?'Đường Bao 3D · mặt bằng XZ':'Đường bao bản đồ');
  const header=el('div',{class:'outline-workspace-header row'},workspaceTitle,...workspaceTabs.values(),assemblyLink,buttons,B('Đóng',closeOutline));
- const drawingWrap=el('div',{class:'outline-canvas-wrap',style:'position:relative'},canvas,aim,gridNote,status);
+ const drawingWrap=el('div',{class:'outline-canvas-wrap',style:'position:relative'},canvas,hillHeightPanel,aim,gridNote,status);
  const toolRail=el('aside',{class:'outline-tool-rail','aria-label':'Công cụ mặt bằng'},toolbar,setup);
  const drawingArea=el('div',{class:'outline-drawing-area'},drawingWrap);
  const gridSettings=el('details',{class:'outline-control-drawer'},el('summary',{},'Lưới & góc nhìn'),gridSetup,viewTools);
