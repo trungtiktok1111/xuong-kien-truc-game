@@ -187,15 +187,19 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  const clamp=(x,y)=>[round(Math.max(0,Math.min(W,x))),round(Math.max(0,Math.min(H,y)))];
  const operation=el('select',{'aria-label':'Cách đặt hình'},
   el('option',{value:'add'},'Thêm sàn'),el('option',{value:'cut'},'Khoét lỗ'),el('option',{value:'water'},'Mặt nước'),el('option',{value:'hill'},'Đồi núi'),el('option',{value:'replace'},'Thay bản nháp'));
- const hillHeightInput=el('input',{type:'number',min:1,max:12,step:1,value:4,'aria-label':'Chiều cao đồi núi (ô)',class:'outline-num'});
- const hillHeightLabel=el('label',{},'Cao ',hillHeightInput,' ô');
+ const hillHeightInput=el('input',{type:'number',min:1,max:48,step:1,value:4,'aria-label':'Chiều cao đồi núi (ô)',class:'outline-num'});
+ const hillHeightRange=el('input',{type:'range',min:1,max:48,step:1,value:4,'aria-label':'Kéo chọn độ cao đồi núi',style:'width:108px;vertical-align:middle'});
+ const hillHeightLabel=el('label',{},'Cao ',hillHeightInput,' / 48 ô');
  const hillHeightPanel=el('div',{class:'outline-hill-height-panel',style:'position:absolute;z-index:8;display:none;padding:8px 10px;border:1px solid #c5c7a5;border-radius:8px;background:#1a2931;color:#f5ead0;box-shadow:0 5px 18px #000a;white-space:nowrap;pointer-events:auto'},
   el('strong',{},'Đồi núi · '),B('−',()=>{hillHeightInput.value=hillHeight(+hillHeightInput.value-1);hillHeightInput.onchange();}),
   hillHeightLabel,B('+',()=>{hillHeightInput.value=hillHeight(+hillHeightInput.value+1);hillHeightInput.onchange();}),
+  hillHeightRange,B('Đỉnh nhọn',()=>{hillHeightInput.value=48;hillHeightInput.onchange();}),
   B('×',()=>{pickedPiece=null;draw();}));
  hillHeightPanel.onpointerdown=e=>e.stopPropagation();
+ hillHeightRange.oninput=()=>{hillHeightInput.value=hillHeightRange.value;hillHeightInput.onchange();};
  hillHeightInput.onchange=()=>{
   hillHeightInput.value=hillHeight(hillHeightInput.value);
+  hillHeightRange.value=hillHeightInput.value;
   if(pickedPiece&&pieces.some(piece=>piece.id===pickedPiece&&piece.operation==='hill')){
    record();pieces=pieces.map(piece=>piece.id===pickedPiece?{...piece,height:+hillHeightInput.value}:piece);
   }
@@ -301,7 +305,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    const points=hillPiece.loops.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
    const left=xp((Math.min(...xs)+Math.max(...xs))/2)*canvas.clientWidth/canvas.width;
    const top=yp(Math.min(...ys))*canvas.clientHeight/canvas.height;
-   hillHeightPanel.style.left=Math.max(8,Math.min(canvas.clientWidth-235,left+8))+'px';
+   hillHeightPanel.style.left=Math.max(8,Math.min(canvas.clientWidth-445,left+8))+'px';
    hillHeightPanel.style.top=Math.max(8,Math.min(canvas.clientHeight-48,top-50))+'px';
   }
   c.beginPath();
@@ -669,7 +673,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  }
  function choosePlanPiece(items,p,pointerId){
   const choose=item=>{
-   if(item.operation==='hill')hillHeightInput.value=hillHeight(item.height);
+   if(item.operation==='hill')hillHeightRange.value=hillHeightInput.value=hillHeight(item.height);
    pickedPiece=item.id;picked=-1;draw();
    if(pointerId!=null){
     drag={piece:item,start:p,snapshot:draft()};
