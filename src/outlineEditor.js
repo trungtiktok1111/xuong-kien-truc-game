@@ -108,7 +108,8 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   ...newSurface('blank'),baseKind:'void',preserveTunnelArt:true,patches:[{bounds:[0,0,W,H],
    shapes:[{kind:'dungeon',loops:original.map(loop=>loop.map(([x,y])=>[x*100/W,y*100/H]))}]}]
  }:null;
- let surface=is3D?null:structuredClone(map.cfg.outline?.surface||savedTunnel||surfaceFromLevel(surfaceLevels[0]));
+ // Opening an existing tunnel must never silently switch it to a terrain surface.
+ let surface=is3D?null:structuredClone(map.cfg.outline?.surface||null);
  if(surface&&isTunnelTemplate&&surface.baseKind==='void')surface.preserveTunnelArt=true;
  const tunnelSample=map.cfg.outlineTemplate==='da-xoay-goc'?editor.builtinOutlineSample():null;
  const tunnelSampleImage=tunnelSample?new Image():null;
