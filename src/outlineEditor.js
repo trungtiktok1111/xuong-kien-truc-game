@@ -300,7 +300,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   if(surface){
    if(!drawnSurface||drawnSurface.spec!==surface||drawnSurface.w!==W||drawnSurface.h!==H)
     drawnSurface={spec:surface,w:W,h:H,plan:planSurface(W,H,surface)};
-   drawSurfaceTerrain(c,W,H,surface,(x,y)=>[xp(x),yp(y)],{sketch:true});
+   drawSurfaceTerrain(c,W,H,surface,(x,y)=>[xp(x),yp(y)],{sketch:true,sheets:editor.sheets()});
    if(surface.preserveTunnelArt&&W===map.w&&H===map.h){
     const sheets=editor.sheets(),tiles=drawnSurface.plan.tiles;
     const walk=new Set(['dungeon','trail'].map(kind=>surfaceTypes.findIndex(type=>type[0]===kind)));
