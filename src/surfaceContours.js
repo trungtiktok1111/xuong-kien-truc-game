@@ -80,7 +80,7 @@ const sketchColors=[
  '#728377','#96a68c','#4c6c57','#778189','#a79b7b','#bab2a3','#b5a581','#728979',
  '#d4c4a4','#c3b395','#b7aa87','#ad9e82','#436b80','#4e8698','#528b99','#71a5ab',
  '#5d929d','#5d8992','#ab8866','#a29283',
- '#9ba186','#848c8c','#99939b','#6499a4'
+ '#9ba186','#848c8c','#99939b','#6499a4','#030405'
 ];
 const uploadedImages=new Map();
 function uploadedPattern(ctx,geo,url,scale){
