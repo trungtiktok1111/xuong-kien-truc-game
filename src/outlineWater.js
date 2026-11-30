@@ -72,7 +72,26 @@ export function pointInRegions(point,zones){
 export function hillCoversWall(wall,zones){
  const x=(wall.a[0]+wall.b[0])/2,y=(wall.a[1]+wall.b[1])/2;
  const [nx,ny]=wall.inward||[0,0];
- return pointInRegions([x,y],zones)||pointInRegions([x+nx*.12,y+ny*.12],zones)||pointInRegions([x-nx*.12,y-ny*.12],zones);
+ return [0,.2,.5,.8,1].some(t=>{
+  const p=[wall.a[0]+(wall.b[0]-wall.a[0])*t,wall.a[1]+(wall.b[1]-wall.a[1])*t];
+  return pointInRegions(p,zones)||pointInRegions([p[0]+nx*.12,p[1]+ny*.12],zones)||pointInRegions([p[0]-nx*.12,p[1]-ny*.12],zones);
+ });
+}
+
+// Round each corner without changing the contour topology or its holes.
+export function roundedHillLoop(loop){
+ if(loop.length<3)return loop;
+ const result=[];
+ for(let i=0;i<loop.length;i++){
+  const prev=loop[(i+loop.length-1)%loop.length],p=loop[i],next=loop[(i+1)%loop.length];
+  const start=[p[0]*.75+prev[0]*.25,p[1]*.75+prev[1]*.25];
+  const end=[p[0]*.75+next[0]*.25,p[1]*.75+next[1]*.25];
+  for(let n=0;n<4;n++){
+   const t=n/4,u=1-t;
+   result.push([u*u*start[0]+2*u*t*p[0]+t*t*end[0],u*u*start[1]+2*u*t*p[1]+t*t*end[1]]);
+  }
+ }
+ return result;
 }
 
 // Preserve the footprint; higher contours retreat toward the centre to form a slope.
@@ -90,8 +109,17 @@ export function drawRaisedHills(ctx,regions,project,unit){
  if(!regions?.length||!unit)return;
  ctx.save();
  for(const region of regions){
-  const contours=hillContours(region.loops,region.height),height=hillHeight(region.height)*unit;
+  const contours=hillContours(region.loops.map(roundedHillLoop),region.height),height=hillHeight(region.height)*unit;
   const elevations=[0,.48,1];
+  // An opaque footprint keeps water and the background from showing between slope facets.
+  ctx.beginPath();
+  for(const loop of contours[0]){
+   if(!loop.length)continue;
+   ctx.moveTo(...project(...loop[0]));
+   for(const point of loop.slice(1))ctx.lineTo(...project(...point));
+   ctx.closePath();
+  }
+  ctx.fillStyle='#4d563c';ctx.fill('evenodd');
   for(let level=0;level<2;level++){
    const faces=[];
    for(let ring=0;ring<contours[level].length;ring++){
@@ -109,8 +137,9 @@ export function drawRaisedHills(ctx,regions,project,unit){
     ctx.lineTo(b[0],b[1]-height*elevations[level]);
     ctx.lineTo(c[0],c[1]-height*elevations[level+1]);
     ctx.lineTo(d[0],d[1]-height*elevations[level+1]);ctx.closePath();
-    const light=Math.round((level?40:34)+shade*100);
+    const light=Math.round((level?40:34)+shade*45);
     ctx.fillStyle=`hsl(73 17% ${light}%)`;ctx.fill();
+    ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.8;ctx.stroke();
    }
    const upperLevel=level+1;
    ctx.beginPath();
