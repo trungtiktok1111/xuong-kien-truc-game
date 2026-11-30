@@ -4,11 +4,11 @@ export function waterZonesFromPieces(pieces){
  return pieces.filter(piece=>piece.operation==='water').map(piece=>piece.loops);
 }
 
-export function rasterWater(zones,w,h,floor){
+export function rasterWater(zones,w,h){
  const water=new Uint8Array(w*h);
  for(const loops of zones||[]){
   const mask=rasterOutline(loops,w,h);
-  for(let i=0;i<water.length;i++)if(mask[i]&&(!floor||floor[i]))water[i]=1;
+  for(let i=0;i<water.length;i++)if(mask[i])water[i]=1;
  }
  return water;
 }
