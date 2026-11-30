@@ -116,24 +116,32 @@ export function outlineWallSections(outline){
  for(let li=0;li<(outline?.loops||[]).length;li++){
   const loop=outline.loops[li],ordered=runs.filter(run=>run.loopIndex===li).sort((a,b)=>a.edgeIndexes[0]-b.edgeIndexes[0]);
   if(!ordered.length)continue;
-  const perimeter=ordered.reduce((sum,run)=>sum+Math.hypot(run.wallLine.dx,run.wallLine.dy),0);
-  const limit=Math.max(1,perimeter*.095);
-  const curved=run=>Math.hypot(run.wallLine.dx,run.wallLine.dy)<limit;
+  const n=loop.length,edgeRun=new Map(ordered.flatMap(run=>run.edgeIndexes.map(i=>[i,run])));
+  const vector=i=>{const a=loop[(i+n)%n],b=loop[(i+1+n)%n];return [b[0]-a[0],b[1]-a[1]];};
+  const angle=(a,b)=>Math.atan2(a[0]*b[1]-a[1]*b[0],a[0]*b[0]+a[1]*b[1]);
+  const turns=Array.from({length:n},(_,i)=>angle(vector(i-1),vector(i)));
+  const signs=turns.filter(t=>Math.abs(t)>.04).map(t=>Math.sign(t));
+  const alternating=signs.filter((s,i)=>i&&s!==signs[i-1]).length;
+  const wholeCurve=n>=8&&(signs.every(s=>s===signs[0])||alternating>n*.25);
+  const straight=i=>!wholeCurve&&n>=8&&Math.abs(angle(vector(i-2),vector(i+2)))<.055&&
+   turns.slice(Math.max(0,i-1),i+2).every(t=>Math.abs(t)<.08);
   const groups=[];
-  for(const run of ordered){
+  if(n<8)for(const run of ordered)groups.push({curved:false,edges:[...run.edgeIndexes]});
+  else for(let i=0;i<n;i++){
+   const run=edgeRun.get(i);if(!run)continue;
+   const curved=!straight(i);
    const last=groups.at(-1);
-   if(curved(run)&&last?.curved)last.runs.push(run);
-   else groups.push({curved:curved(run),runs:[run]});
+   if(last?.curved===curved)last.edges.push(i);
+   else groups.push({curved,edges:[i]});
   }
-  if(groups.length>1&&groups[0].curved&&groups.at(-1).curved)
-   groups[0].runs=[...groups.at(-1).runs,...groups[0].runs],groups.pop();
+  if(n>=8&&groups.length>1&&groups[0].curved===groups.at(-1).curved)
+   groups[0].edges=[...groups.at(-1).edges,...groups[0].edges],groups.pop();
   for(const group of groups){
-   const edges=group.runs.flatMap(run=>run.edgeIndexes);
-   const points=edges.map(i=>{
+   const points=group.edges.map(i=>{
     const a=loop[i],b=loop[(i+1)%loop.length];return [(a[0]+b[0])/2,(a[1]+b[1])/2];
    });
    const center=points[Math.floor(points.length/2)];
-   sections.push({number:sections.length+1,loopIndex:li,ids:group.runs.map(run=>run.id),center,curved:group.curved});
+   sections.push({number:sections.length+1,loopIndex:li,ids:[...new Set(group.edges.map(i=>edgeRun.get(i).id))],center,curved:group.curved});
   }
  }
  return sections;
