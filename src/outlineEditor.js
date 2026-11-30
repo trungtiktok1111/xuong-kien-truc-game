@@ -284,7 +284,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   c.beginPath();
   for(const loop of loops){points(loop);c.closePath();}
   c.fillStyle=levelDraft?.color||map.cfg.outline?.color||'#607c75';c.fill('evenodd');
-  c.save();c.clip('evenodd');drawOutlineWater(c,waterZonesFromPieces(pieces),(x,y)=>[xp(x),yp(y)]);c.restore();
+  drawOutlineWater(c,waterZonesFromPieces(pieces),(x,y)=>[xp(x),yp(y)]);
   if(pieces.length&&baseLoops[picked]){
    c.beginPath();points(baseLoops[picked]);c.closePath();c.strokeStyle='#f5c86e';c.lineWidth=2;c.stroke();
    for(const [x,y] of baseLoops[picked]){c.fillStyle='#ffda91';c.fillRect(xp(x)-1.5,yp(y)-1.5,3,3);}
