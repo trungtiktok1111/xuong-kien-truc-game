@@ -446,7 +446,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    mode==='polygon'?op+' · Bấm từng đỉnh, nhấn Enter hoặc bấm Khép đường.':
    mode==='ellipse'||mode==='rect'?op+' · Kéo từ một góc sang góc đối diện, rồi nhả chuột.':
    mode==='move'?'Kéo mép để di chuyển cả hình và các lỗ bên trong.':
-   levelDraft?levelDraft.name+' · A xuất phát · B đích. Dùng mẫu cho màn hiện tại hoặc tạo bản sao.':
+   levelDraft?levelDraft.name+(levelDraft.start||levelDraft.goal?' · A xuất phát · B đích.':' · Phủ kín mặt bằng hiện tại.')+' Dùng mẫu cho màn hiện tại hoặc tạo bản sao.':
    'Kéo mẫu từ bên phải vào mặt bằng, hoặc bấm mẫu rồi bấm vị trí đặt.';
   corridorWidth.hidden=mode!=='corridor';
   if(copyButton)copyButton.disabled=!selection;
