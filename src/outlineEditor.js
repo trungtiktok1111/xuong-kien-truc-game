@@ -3,7 +3,7 @@ import {directionalPanel} from './directionalPanel.js';
 import {drawSurfaceTerrain,SURFACE_SHEET} from './surfaceContours.js';
 import {surfaceLevels,surfaceLevelById,surfacePieces} from './surfaceLibrary.js';
 import {diamondOutline,newSurface,planSurface,surfaceFromLevel,surfaceTypes,surfaceWater} from './surfaceTerrain.js';
-import {WALL_THICKNESS,WALL_MIN_THICKNESS,WALL_MAX_THICKNESS,outlineWallRuns} from './wall2d.js';
+import {WALL_THICKNESS,WALL_MIN_THICKNESS,WALL_MAX_THICKNESS,outlineWallRuns,outlineWallSections} from './wall2d.js';
 import {DEFAULT_OUTLINE_WALL_HEIGHT,fitDraftGrid} from './outlineGrid.js';
 import {captureOutlineTiles,placeOutlineTiles} from './outlineMaterials.js';
 import {levelLibrary} from './outlineLevels.js';
@@ -339,6 +339,13 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
     const selected=selectedWalls.has(run.id)||run.id===selectedWall;
     c.strokeStyle=selected?'#f9cb6a':removed?'#76dfbd77':'#76dfbd';
     c.lineWidth=selected?4:2;c.stroke();c.restore();
+   }
+   for(const section of outlineWallSections({loops,thickness:+thickness.value})){
+    const [x,y]=section.center,selected=section.ids.some(id=>selectedWalls.has(id));
+    c.font='bold 12px system-ui';c.textAlign='center';c.textBaseline='middle';
+    c.beginPath();c.arc(xp(x),yp(y),11,0,Math.PI*2);c.fillStyle=selected?'#ffcd69':'#18323b';c.fill();
+    c.lineWidth=1.5;c.strokeStyle='#a4f5dd';c.stroke();
+    c.fillStyle=selected?'#14232b':'#f7fff9';c.fillText(String(section.number),xp(x),yp(y));
    }
   }
   if(is3D&&(gates.length||mode==='gate'||mode==='ungate')){
@@ -835,14 +842,16 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  }
  function chooseWallSelection(p){
   const runs=outlineWallRuns({loops,thickness:+thickness.value}),id=nearestWallRun(p);
-  const hit=runs.find(run=>run.id===id);
+  const sections=outlineWallSections({loops,thickness:+thickness.value});
+  const label=sections.find(section=>Math.hypot((p[0]-section.center[0])*s,(p[1]-section.center[1])*s)<=13);
+  const hit=runs.find(run=>run.id===(label?.ids[0]||id));
   selectedWall=id||null;selectedWalls=new Set();
   if(!hit)return;
   if(wallSelectionMode==='map')selectedWalls=new Set(runs.map(run=>run.id));
   else if(wallSelectionMode==='shape')selectedWalls=new Set(runs.filter(run=>run.loopIndex===hit.loopIndex).map(run=>run.id));
   else if(wallSelectionMode==='connected'||wallSelectionMode==='curve')
    selectedWalls=connectedWallRuns(hit,runs,wallSelectionMode==='curve');
-  else selectedWalls.add(hit.id);
+  else for(const wallId of (label||sections.find(section=>section.ids.includes(hit.id)))?.ids||[hit.id])selectedWalls.add(wallId);
  }
  function extendWallSelection(key){
   const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]},dir=directions[key];
@@ -1052,22 +1061,12 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   resetGridView();picked=-1;select('select');
  }
  const joinMode=el('input',{type:'checkbox'});
- const joinSide=el('select',{'aria-label':'Hướng ghép màn'},
-  el('option',{value:'east'},'Sang phải'),el('option',{value:'south'},'Xuống dưới'));
- const sampleCorridorWidth=el('input',{type:'number',min:2,max:12,step:1,value:4,'aria-label':'Bề rộng hành lang'});
  function chooseLevel(level){
   if(!joinMode.checked||!loops.length){loadLevel(level);return;}
-  if(commitBusy)return;
-  try{
-   const next=joinOutlineSample(loops,W,H,level,joinSide.value,Math.max(2,Math.min(12,sampleCorridorWidth.valueAsNumber||4)));
-   record();if(!pieces.length)baseLoops=copy(loops);
-   const parent=[...pieces].reverse().find(piece=>piece.operation==='add'&&inOutline(piece.loops,...next.start));
-   const item={id:crypto.randomUUID(),name:level.name,loops:next.added,operation:'add',
-    link:{start:next.start,end:next.dest,width:next.width,from:parent?.id}};
-   pieces=[...pieces,item];pickedPiece=item.id;loops=next.loops;W=next.w;H=next.h;levelDraft=null;surface=null;
-   resetGridView();picked=-1;select('select');
-   toast('Đã ghép '+level.name+' vào cùng bản đồ.');
-  }catch(error){toast(error.message);}
+  if(level.w>W||level.h>H){toast('Mẫu lớn hơn lưới. Hãy tăng kích thước lưới trước khi đặt.');return;}
+  select('select');placement={name:level.name,loops:copy(level.loops),origin:[level.w/2,level.h/2],sheets:[],cells:new Map()};
+  angle.value=0;refreshPreview();
+  toast('Bấm vị trí đặt mẫu trên mặt bằng. Chỉ công cụ Nối hành lang mới tạo đường nối.');
  }
  const levelHint=el('p',{class:'hint'},'Bấm một màn để xem bố cục, chơi thử hoặc tạo bản sao.');
  const levelCards=el('div',{class:'outline-levels'});
@@ -1093,7 +1092,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  const levelActions=el('div',{class:'row outline-level-actions'},
   B('Tạo bản sao',()=>createDraft()));
  const levelPanel=el('div',{class:'outline-level-panel'},el('div',{class:'row'},levelGroup,restoreLevelButton),
-  is3D?null:el('div',{class:'row'},el('label',{},joinMode,' Ghép vào mặt bằng'),joinSide,el('label',{},'Hành lang ',sampleCorridorWidth,' ô')),levelHint,levelActions,levelCards);
+  is3D?null:el('div',{class:'row'},el('label',{},joinMode,' Đặt vào mặt bằng bằng chuột'),el('span',{class:'hint'},'Không tự nối; dùng C để tự chọn hai đầu hành lang.')),levelHint,levelActions,levelCards);
  function pieceBounds([x,y]){
   const size=pieceSize(customSurfaceSize)??14;
   const width=Math.min(W,size),height=Math.min(H,size);
