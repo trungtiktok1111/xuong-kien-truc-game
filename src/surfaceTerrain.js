@@ -9,7 +9,8 @@ export const surfaceTypes=[
  ['sea','Biển','#286780'],['river','Sông','#337d95'],['canal','Kênh / rạch','#448b9a'],
  ['stream','Suối','#5a9ca3'],['lake','Hồ','#367e91'],['pond','Ao','#537f85'],['bridge','Cầu','#927154'],
  ['lot','Nền công trình','#94877a'],['hill','Đồi','#89956d'],
- ['dungeon','Hầm','#757e81'],['palace','Địa cung','#85858a'],['creek','Rạch','#5b93a0']
+ ['dungeon','Hầm','#757e81'],['palace','Địa cung','#85858a'],['creek','Rạch','#5b93a0'],
+ ['void','Vùng ngoài đường hầm','#030405']
 ];
 export const surfaceKinds=Object.fromEntries(surfaceTypes.map(([id],i)=>[id,i]));
 const K=surfaceKinds;
@@ -28,7 +29,7 @@ export function newSurface(profile='plain'){
  return {profile,water:[...waters],roads:!blank,land:!blank,buildings:settle,seed:1,patches:[]};
 }
 export function surfaceFromLevel(level){
- return {...newSurface(level.profile),layout:level.id,water:[...new Set(level.shapes.map(shape=>shape.kind).filter(kind=>surfaceWater.includes(kind)))],buildings:level.lots.length>0};
+ return {...newSurface(level.profile),layout:level.id,baseKind:level.baseKind,water:[...new Set(level.shapes.map(shape=>shape.kind).filter(kind=>surfaceWater.includes(kind)))],buildings:level.lots.length>0};
 }
 export function surfaceHash(x,y,z){
  let n=Math.imul(x+19,374761393)^Math.imul(y+31,668265263)^Math.imul(z+1,1274126177);
@@ -40,6 +41,7 @@ const isWet=id=>id>=K.sea&&id<=K.pond||id===K.creek;
 // Each cell retains the base ground, a water layer, and a circulation layer until assembly.
 export function planSurface(w,h,spec,style={}){
  const n=w*h,land=new Uint8Array(n),water=new Uint8Array(n).fill(255),road=new Uint8Array(n).fill(255);
+ if(spec.baseKind&&K[spec.baseKind]!==undefined)land.fill(K[spec.baseKind]);
  const {seed=1,profile='plain',patches=[]}=spec,layout=surfaceLevelById.get(spec.layout);
  const waters=new Set(spec.water||[]),city=profile==='city',temple=profile==='temple',village=profile==='village',coast=profile==='coast';
  const phase=surfaceHash(0,0,seed)*6.28;
@@ -81,13 +83,13 @@ export function planSurface(w,h,spec,style={}){
    else if(Math.abs(gx-Math.floor(baseW*(.135+.035*Math.sin(gy*.20))))<.5&&v>.12&&v<.54)road[i]=K.trail;
   }
  }
- function paint(kind,i,overwrite){
+ function paint(kind,i,overwrite,clearWater=false){
   const type=K[kind];
   if(isWet(type)){water[i]=type;if(overwrite)road[i]=255;}
-  else if(type===K.bridge||type>=K.main&&type<=K.trail)road[i]=type;
+  else if(type===K.bridge||type>=K.main&&type<=K.trail){road[i]=type;if(clearWater)water[i]=255;}
   else{land[i]=type;if(overwrite||type===K.plain||type===K.meadow){water[i]=255;road[i]=255;}}
  }
- function stamp(shapes,bounds,turn=0,overwrite=true){
+ function stamp(shapes,bounds,turn=0,overwrite=true,clearWater=false){
   const [a,b,c,d]=bounds;
   if(c<=a||d<=b)return;
   for(let y=clamp(Math.floor(b),0,h);y<clamp(Math.ceil(d),0,h);y++)for(let x=clamp(Math.floor(a),0,w);x<clamp(Math.ceil(c),0,w);x++){
@@ -95,7 +97,7 @@ export function planSurface(w,h,spec,style={}){
    if(u<0||v<0||u>=100||v>=100)continue;
    const px=turn===1?v:turn===2?100-u:turn===3?100-v:u;
    const py=turn===1?100-u:turn===2?100-v:turn===3?u:v;
-   for(const shape of shapes)if(inSurfaceShape(shape,px,py))paint(shape.kind,y*w+x,overwrite);
+   for(const shape of shapes)if(inSurfaceShape(shape,px,py))paint(shape.kind,y*w+x,overwrite,clearWater);
   }
  }
  if(layout){
@@ -104,7 +106,8 @@ export function planSurface(w,h,spec,style={}){
  }
  for(const patch of patches){
   const piece=surfacePieceById.get(patch.piece);
-  if(piece)stamp(piece.shapes,patch.bounds,patch.turn);
+  if(piece)stamp(piece.shapes,patch.bounds,patch.turn, true, piece.clearWater);
+  else if(Array.isArray(patch.shapes))stamp(patch.shapes,patch.bounds,patch.turn, true, patch.clearWater);
   else if(K[patch.kind]!==undefined)stamp([{kind:patch.kind,box:[0,0,100,100]}],patch.bounds);
  }
  if(spec.buildings&&w>=24&&h>=20){
@@ -124,7 +127,7 @@ export function planSurface(w,h,spec,style={}){
   if(route===K.bridge)tiles[i]=wet===255?K.branch:K.bridge;
   else if(wet!==255)tiles[i]=route!==255&&wet!==K.sea?K.bridge:wet;
   else tiles[i]=route!==255?route:base;
-  blocked[i]=Number(isWet(tiles[i])||tiles[i]===K.mountain||tiles[i]===K.forest);
+  blocked[i]=Number(isWet(tiles[i])||tiles[i]===K.mountain||tiles[i]===K.forest||tiles[i]===K.void);
   if(route!==255||wet!==255)continue;
   if(style.detail)continue;
   const shade=surfaceHash(x,y,seed);
