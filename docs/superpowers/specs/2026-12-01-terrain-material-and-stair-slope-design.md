@@ -85,24 +85,58 @@ và vật liệu của mỗi bề mặt (đồi / thang / nước) chỉnh **đ�
 
 ## Để lại cho người triển khai (builder)
 
-- Cách chính xác quy đổi mỗi "vòng-giữa-hai-contour" của đồi và mỗi route thang thành chuỗi đoạn
-  thẳng để tái dùng hàm lặp-khối của tường (có thể cần tách hàm lặp-khối ra khỏi `stoneWall` thành
-  một hàm dùng chung, nhận vào một danh sách đoạn thẳng bất kỳ thay vì một `wall` cụ thể).
-  Hàm chung này sau đó được gọi cho: từng đoạn của mỗi vòng sườn đồi, và route của mỗi thang/đường
-  mòn.
-- Cách tính "độ cao thật của đồi tại một điểm bất kỳ trên sườn" để thang leo đúng độ dốc — gợi ý:
-  dùng chính tỉ lệ nội suy giữa các vòng contour (`hillContours`) theo khoảng cách từ tâm, thay vì
-  phép nội suy tuyến tính `t*piece.elevation` hiện tại trong `elevationAt`/`drawElevationPiece`.
-- Cơ chế clip "không vẽ sườn đồi đè lên dải thang": dùng `ctx.clip()` loại trừ (even-odd hoặc vẽ thứ
-  tự ngược) ngay trước khi vẽ các quad sườn đồi bị thang cắt qua.
-  (lát ô) đang dùng cho sàn/phủ nền, áp dụng cho mặt nước và mặt bằng chân/đỉnh đồi.
+Mục này đã được một builder-check đọc trước và làm rõ thêm (các điểm dưới đây là quyết định/làm rõ
+của người triển khai, không cần hỏi lại):
+
+- Tách nhánh `moduleWall` trong `stoneWall` (`src/outline2d.js`) thành một hàm dùng chung, nhận
+  tham số `{a,b,phase,thickness,inward,height}` thay vì một `wall` cụ thể — việc này cơ học, an toàn
+  (nhánh đó đã độc lập, không phụ thuộc `wall.near`, không chạm phần tô mặt phẳng/nắp góc). Gọi hàm
+  này lặp lại cho từng đoạn ngắn nối tiếp nhau (mỗi đoạn của vòng sườn đồi, hoặc route thang) với
+  `phase` cộng dồn liên tục để các khối nối liền mạch qua ranh giới đoạn.
+- **Toạ độ phải là toạ độ thế giới (world space), không phải điểm đã chiếu lên màn hình.** Trong
+  `drawRaisedHills` hiện tại, mảng `faces` lưu điểm ĐÃ chiếu (`project(...)`) — khi dựng khối vật
+  liệu phải lấy lại toạ độ gốc trước khi chiếu (hàm dùng chung tự gọi `project()` bên trong, giống
+  `stoneWall`), không truyền thẳng điểm trong `faces` vào.
+- **Thứ tự vẽ (depth sort):** các mặt sườn đồi hiện vẽ theo đúng thứ tự xa-gần đã sắp (`faces.sort`
+  theo `depth`) trong MỘT vòng lặp. Khối vật liệu thay thế một mặt sườn phải được vẽ NGAY TẠI VỊ TRÍ
+  của mặt đó trong cùng vòng lặp đã sắp đó (không vẽ thành một lượt riêng sau), nếu không sẽ bị hiện
+  sai lớp trước/sau so với các mặt sườn khác.
+- Hướng "vào trong" (`inward`) của mỗi đoạn sườn đồi = hướng từ đoạn đó về tâm đa giác đồi, tự tính
+  theo từng đoạn (không có sẵn, phải tính).
+- **Công thức độ cao thật tại một điểm bất kỳ trên sườn** (để thang leo đúng độ dốc): từ tâm đa giác
+  (centroid) kẻ tia qua điểm cần tính, tìm giao điểm của tia đó với đa giác GỐC (hệ số scale=1, trước
+  khi co theo `hillContours`) — gọi khoảng cách tâm→giao điểm là B. Tỉ lệ độ cao tại điểm P bất kỳ
+  trên tia đó = nội suy theo `|P−tâm| / B` so với các hệ số co (`factor`) của từng vòng contour
+  (dùng đúng công thức `holes[i]` hiện có trong `hillContours` cho trường hợp đồi có lỗ/hình lõm).
+  Đây là phép dựng tia-cắt-đa giác thật sự (ray casting), không phải chỉ lấy lại tỉ lệ nội suy có sẵn
+  — cần viết xử lý đa giác lõm và chọn đúng giao điểm hướng ra ngoài.
+- **Clip loại trừ dải thang khỏi mặt sườn đồi:** xác nhận đây là bắt buộc, không phải tuỳ chọn — vì
+  đồi và thang hiện mỗi cái chiếm một vị trí NGUYÊN trong danh sách sắp lớp chung của cảnh
+  (`it.hill`/`it.elevated` trong `ed2d.js`/`play2d.js`), nên nếu không loại trừ, thang có thể bị vẽ
+  toàn bộ trước hoặc sau cả cụm đồi tuỳ vị trí so sánh, không chỉ lộ viền mà có thể biến mất hẳn.
+- **Mặt nước / mặt bằng phẳng (đỉnh, chân đồi):** hiện CHƯA có hàm "clip theo đa giác rồi lát ảnh lặp
+  theo ô lưới" dùng chung — đây là phần phải viết mới (không phải chỉ nối dây như mô tả ban đầu).
+  `drawOutlineWater`/`drawOutlineHills` hiện chỉ `ctx.clip()` rồi tô màu phẳng, không lát ảnh. Viết
+  hàm mới: clip theo đa giác (dùng đúng cách dựng path hiện có), rồi lặp `drawImage` theo lưới ô
+  trong bounding box của đa giác đó, dùng chung định dạng sheet ảnh đang có.
 - Lưu trữ lựa chọn vật liệu mới: theo đúng mẫu `wallMaterial`/`wallModules` hiện có trên
-  `map.cfg.outline`, nhân rộng cho hill/stair/trail/water (ví dụ `hillMaterial`, `stairMaterial`,
-  `waterMaterial` cùng các mảng "modules" tương ứng) — đặt tên cụ thể là quyền quyết của người triển
-  khai, miễn nhất quán với quy ước đặt tên hiện có.
+  `map.cfg.outline`, nhân rộng thành 3 slot độc lập cho hill/stair+trail/water (ví dụ `hillMaterial`,
+  `stairMaterial`, `waterMaterial` cùng các mảng "modules" tương ứng), nạp y hệt cách `wallModules`
+  đang được nạp hôm nay.
 - Vị trí thêm ô chọn "Vật liệu xây" trong UI (`outlineEditor.js`): đặt cạnh phần chỉnh "Cao" của từng
   loại mảnh (đồi/thang/đường mòn) và cạnh phần chỉnh mặt nước, tái dùng đúng component picker ảnh
   đang dùng cho tường (`refreshWallControls` hoặc phần chọn ảnh dùng chung).
-- Viết test cho: (a) độ cao bậc thang khớp hillContours tại vài điểm mẫu dọc route, kể cả đồi hình
-  lõm; (b) thang không còn hiện viền đồi chen giữa khi vật liệu đồi ≠ vật liệu thang; (c) bản đồ cũ
-  (không có trường vật liệu mới) vẫn render y hệt trước khi có tính năng này.
+- Viết test cho: (a) độ cao bậc thang khớp phép tính tia-cắt-contour ở trên tại vài điểm mẫu dọc
+  route, kể cả đồi hình lõm; (b) thang không còn hiện viền đồi chen giữa khi vật liệu đồi ≠ vật liệu
+  thang; (c) bản đồ cũ (không có trường vật liệu mới) vẫn giữ nguyên MÀU/VẬT LIỆU như trước (xem mục
+  tương thích ngược bên dưới — hình dạng độ cao của thang thì KHÔNG nằm trong cam kết "giữ y hệt"
+  này, vì đó là sửa lỗi hình học, không phải vật liệu).
+
+## Một điểm cần người dùng xác nhận
+
+Việc sửa đường cong độ cao của thang (mục tiêu 1) sẽ làm **thay đổi hình dạng** các bậc thang đã có
+trong bản đồ cũ (chúng sẽ leo đúng độ dốc thật thay vì tuyến tính như trước) — kể cả khi bản đồ đó
+chưa hề dùng tính năng vật liệu mới. Cam kết "tương thích ngược" trong tài liệu này chỉ áp dụng cho
+phần MÀU/VẬT LIỆU (không chọn vật liệu mới thì vẫn tô màu phẳng như trước), KHÔNG áp dụng cho hình
+dạng/độ cao của thang — phần đó coi là sửa lỗi, nên sẽ áp dụng luôn cho cả bản đồ cũ. Xác nhận đây
+đúng là điều bạn muốn.
