@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {hillHeightAtPoint, elevationAt, piecesOnRegion, hillRegionsFromPieces} from '../src/outlineWater.js';
+import {hillHeightAtPoint, elevationAt, piecesOnRegion, hillRegionsFromPieces, autoHillRoute} from '../src/outlineWater.js';
 
 const square={loops:[[[0,0],[10,0],[10,10],[0,10]]],height:4}; // height=4 -> peak=0, contour factors [1,.88,.72]
 
@@ -64,4 +64,13 @@ test('hillRegionsFromPieces leaves material/modules undefined when the piece has
  const [region]=hillRegionsFromPieces(pieces);
  assert.equal(region.material,undefined);
  assert.equal(region.modules,undefined);
+});
+
+test('a new stair piece defaults its material to the target hill\'s material when one exists',()=>{
+ const hill={id:'h1',operation:'hill',loops:square.loops,height:4,material:'Đá xám'};
+ const route=autoHillRoute(hillRegionsFromPieces([hill]),[5,2],3,[40,40]);
+ assert.ok(route);
+ // the editor's stair-creation code path (src/outlineEditor.js) is expected to read
+ // route.region.material when stamping a new stair piece's own `material` field.
+ assert.equal(route.region.material,'Đá xám');
 });

@@ -127,6 +127,10 @@ export function drawElevationPiece(ctx,piece,project,unit,hillRegions=[]){
    ctx.fillStyle=piece.operation==='stair'?(i%2?'#c9b69a':'#e4d1ae'):(i%3?'#a59a72':'#b8a882');ctx.fill();
    ctx.strokeStyle=piece.operation==='stair'?'#695d4a':'#777057';ctx.lineWidth=piece.operation==='stair'?1:.35;ctx.stroke();
   }
+  if(piece.modules?.length){
+   const placements=computeModulePlacements({a,b,phase:0,thickness:width,inward:[0,0],heightUnits:piece.elevation||0},piece.modules);
+   drawModulePlacements(ctx,project,unit,placements,piece.modules);
+  }
  }else{
   ctx.beginPath();for(const loop of piece.loops){if(!loop.length)continue;const first=project(...loop[0]);ctx.moveTo(first[0],first[1]-h);
    for(const point of loop.slice(1)){const p=project(...point);ctx.lineTo(p[0],p[1]-h);}ctx.closePath();}

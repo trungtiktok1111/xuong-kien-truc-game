@@ -196,6 +196,24 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   }
   draw();
  };
+ const stairMaterialSelect=el('select',{'aria-label':'Vật liệu xây cho thang/đường mòn'});
+ stairMaterialSelect.onchange=()=>{
+  const value=stairMaterialSelect.value;
+  const item=pieces.find(piece=>piece.id===pickedPiece);
+  if(!item||!['stair','trail'].includes(item.operation))return;
+  record();
+  const module=(map.cfg.outline?.wallModules||[]).find(entry=>entry.sheet===value);
+  pieces=pieces.map(piece=>piece.id===item.id?{...piece,material:value||undefined,modules:value&&module?[module]:undefined}:piece);
+  draw();
+ };
+ function refreshStairMaterialOptions(){
+  const names=[...new Set([
+   ...(map.cfg.outline?.wallMaterials||(map.cfg.outline?.wallMaterial?[map.cfg.outline.wallMaterial]:[])),
+   ...(map.cfg.outline?.wallModules||[]).map(module=>module.sheet).filter(Boolean)
+  ])];
+  stairMaterialSelect.replaceChildren(el('option',{value:''},'Mặc định'),...names.map(name=>el('option',{value:name},name)));
+  stairMaterialSelect.disabled=!names.length;
+ }
  operation.onchange=()=>{
   if(operation.value==='stack'&&!+elevationInput.value)elevationInput.value=hillHeight(pieces.find(piece=>piece.operation==='hill')?.height||4);
   if(placement?.autoHill&&!['stair','trail'].includes(operation.value))select('select');else draw();
@@ -333,6 +351,8 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    hillMaterialSelect.value=hillPiece.material||'';
    hillMaterialSelect.disabled=!names.length;
   }
+  const stairPiece=pieces.find(piece=>piece.id===pickedPiece&&['stair','trail'].includes(piece.operation));
+  if(stairPiece){refreshStairMaterialOptions();stairMaterialSelect.value=stairPiece.material||'';}
   if(hillPiece&&canvas.clientWidth){
    const points=hillPiece.loops.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
    const left=xp((Math.min(...xs)+Math.max(...xs))/2)*canvas.clientWidth/canvas.width;
@@ -569,13 +589,12 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  }
  function add(shape,choice=operation.value,keep=false,stamp=[],name,route=null){
   try{
+   let targetHill=null;
    if(route){
     const hills=hillZonesFromPieces(pieces),start=pointInRegions(route[0],hills),end=pointInRegions(route[1],hills);
     if(start||!end)throw Error('Kéo từ nền đất lên vùng đồi núi để tạo lối đi.');
-    if(!+elevationInput.value){
-     const target=pieces.find(piece=>piece.operation==='hill'&&pointInRegions(route[1],[piece.loops]));
-     elevationInput.value=hillHeight(target?.height||4);
-    }
+    targetHill=pieces.find(piece=>piece.operation==='hill'&&pointInRegions(route[1],[piece.loops]));
+    if(!+elevationInput.value)elevationInput.value=hillHeight(targetHill?.height||4);
    }
    const terrain=choice==='water'||choice==='hill';
    const next=(terrain?loops:choice==='replace'?shape:combineOutline(loops,shape,['stair','trail','stack'].includes(choice)?'add':choice))
@@ -590,7 +609,8 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
     const item={id:crypto.randomUUID(),name:name||({stair:'Cầu thang',trail:'Đường mòn',stack:'Sàn tầng trên'}[choice]||'Hình vẽ'),loops:copy(shape),operation:choice,
      ...(choice==='hill'?{height:hillHeight(hillHeightInput.value)}:{}),
      ...(['add','stack','stair','trail'].includes(choice)?{elevation:+elevationInput.value||0}:{}),
-     ...(route?{route:copy(route),width:Math.max(1,Math.min(32,+width.value||3)),height:+elevationInput.value||0}:{})};
+     ...(route?{route:copy(route),width:Math.max(1,Math.min(32,+width.value||3)),height:+elevationInput.value||0,
+       ...(targetHill?.material?{material:targetHill.material,modules:targetHill.modules}:{})}:{})};
     pieces=[...pieces,item];pickedPiece=item.id;
    }
    loops=next;if(!terrain&&stamp.length)stamps=[...stamps,stamp];
@@ -744,6 +764,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   const choose=item=>{
    if(item.operation==='hill')hillHeightRange.value=hillHeightInput.value=hillHeight(item.height);
    if(item.elevation!=null)elevationInput.value=item.elevation;
+   if(['stair','trail'].includes(item.operation)){refreshStairMaterialOptions();stairMaterialSelect.value=item.material||'';}
    pickedPiece=item.id;picked=-1;draw();
    if(pointerId!=null){
     drag={piece:item,start:p,snapshot:draft()};
@@ -1088,7 +1109,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    B('Xoay hình đã chọn',()=>transformPicked(1,(Number(userAngle.value)||0)*Math.PI/180)),
    B('Xoay cả bản đồ',()=>rotateAll(Number(userAngle.value)||0))));
  undoButton=B('Hoàn tác',()=>travel(undo,redo));redoButton=B('Làm lại',()=>travel(redo,undo));
- const setup=el('div',{class:'row outline-setup'},el('label',{},'Cách đặt ',operation),el('label',{},'Tầng / cao độ ',elevationInput,' ô'),el('label',{},snap,' Bám 1 ô'),
+ const setup=el('div',{class:'row outline-setup'},el('label',{},'Cách đặt ',operation),el('label',{},'Tầng / cao độ ',elevationInput,' ô'),el('label',{},'Vật liệu thang/đường mòn ',stairMaterialSelect),el('label',{},snap,' Bám 1 ô'),
   undoButton,redoButton,B('Khôi phục lúc mở',()=>{
    record();loops=map.cfg.outline?.surface?[]:copy(original);baseLoops=copy(savedPieces?.base||original);pieces=copy(savedPieces?.items||[]);pickedPiece=null;surface=null;stamps=[];gates=structuredClone(map.cfg.outline?.gates||[]);removedWalls=structuredClone(map.cfg.outline?.removedWalls||[]);wallOverrides=structuredClone(map.cfg.outline?.wallOverrides||{});W=map.w;H=map.h;origin=[0,0];levelDraft=null;
    front.value=map.cfg.outline?.front??DEFAULT_OUTLINE_WALL_HEIGHT;rear.value=map.cfg.outline?.rear??DEFAULT_OUTLINE_WALL_HEIGHT;thickness.value=map.cfg.outline?.thickness??WALL_THICKNESS;collision.checked=map.cfg.outline?.floorCollision!==false;
