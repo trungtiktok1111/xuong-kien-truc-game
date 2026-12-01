@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,fullCollisionTile} from '../src/outlineWater.js';
+import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,drawElevationPiece} from '../src/outlineWater.js';
 import {rasterOutline} from '../src/mapCollision.js';
 
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
@@ -93,4 +93,23 @@ test('lớp va chạm dùng đường bao vùng nước và núi thay cho răng 
  const floor={fits:(x,y)=>x+y<2};
  assert.equal(fullCollisionTile(floor,0,0),true);
  assert.equal(fullCollisionTile(floor,1,0),false,'ô cắt qua mép sàn phải nhường đường bao chính xác');
+});
+
+test('cầu thang và đường mòn mở lối lên đồi, sàn tầng trên giữ cao độ',()=>{
+ const ramp={operation:'stair',loops:[rect(1,1,3,3)],route:[[1,2],[3,2]],width:2,elevation:8};
+ const platform={operation:'add',loops:[rect(3,1,5,3)],elevation:8};
+ const mask=elevationWalkMask([ramp,platform],6,4);
+ assert.equal(mask[2*6+2],1);
+ assert.equal(mask[2*6+4],1);
+ assert.equal(mask[0],0);
+ assert.equal(elevationAt([ramp],1.5,2),2);
+ assert.equal(elevationAt([ramp,platform],4,2),8);
+ const ys=[];
+ const ctx={save(){},restore(){},beginPath(){},moveTo(x,y){ys.push(y);},lineTo(x,y){ys.push(y);},closePath(){},fill(){},stroke(){}};
+ drawElevationPiece(ctx,ramp,(x,y)=>[x,y],2);
+ assert.ok(Math.min(...ys)<-10,'đầu trên được nâng cao trong cảnh isometric');
+ const clips=[];
+ const overlay={canvas:{width:320,height:240},save(){},restore(){},beginPath(){},rect(){},moveTo(){},lineTo(){},closePath(){},clip(rule){clips.push(rule);},fill(){},stroke(){}};
+ drawHillCollision(overlay,[[rect(0,0,6,4)]],[ramp],(x,y)=>[x,y]);
+ assert.deepEqual(clips,['evenodd','evenodd'],'lối đi được khoét khỏi vùng chặn núi');
 });
