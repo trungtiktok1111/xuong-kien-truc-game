@@ -215,6 +215,7 @@ test('hillHeightAtPoint stays within [0,height] and finite for a point inside a 
   assert.ok(Number.isFinite(h)&&h>=0&&h<=4,`height ${h} out of range at ${point}`);
  }
 });
+```
 
 - [ ] **Step 2: Run test to verify it fails**
 
