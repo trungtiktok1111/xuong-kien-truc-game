@@ -6,7 +6,7 @@ import {drawAssemblyGuides} from './assemblyGuides.js';
 import {stonePavingSheets} from './stonePaving.js';
 import {applyOutlinePropEdits,arrangementLayer,canArrangeProp,propFootprint,propPlacement,propGroup,propGroupId,transformPropGroup,scaleProp} from './outlinePropPlacement.js';
 import {drawSurfaceTerrain,surfaceTerrainTile,tunnelSurfaceWalls} from './surfaceContours.js';
-import {rasterWater,drawOutlineWater,drawRaisedHills,hillCoversWall,collisionOverlayMask,drawRegionCollision,fullCollisionTile} from './outlineWater.js';
+import {rasterWater,drawOutlineWater,drawRaisedHills,hillCoversWall,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,drawElevationPiece} from './outlineWater.js';
 import {outlineHeight} from './outlineAnchors.js';
 import {surfaceLevelById} from './surfaceLibrary.js';
 import {planSurface,surfaceReachable,surfaceKinds,surfaceHash,surfaceProfiles} from './surfaceTerrain.js';
@@ -214,11 +214,14 @@ export function init2D(root,A){
     if(tunnelGeo)for(const wall of tunnelGeo.walls)if(!hillCoversWall(wall,hillZones))items.push({k:wall.k,wall,geometry:tunnelGeo});
     if(vis[2])for(const wall of builtWallFaces(renderWallEnts(),AG))if(!hillCoversWall(wall,hillZones))items.push({k:wall.k,wall});
     if(vis[0])for(const hill of raisedHills)items.push({k:hill.loops.flat().reduce((max,[x,y])=>Math.max(max,AG?y:x+y),-Infinity),hill});
+    const hillDepth=raisedHills.reduce((max,hill)=>Math.max(max,hill.loops.flat().reduce((far,[x,y])=>Math.max(far,AG?y:x+y),-Infinity)),-Infinity);
+    if(vis[0])for(const elevated of M.cfg.outline?.elevationPieces||[])items.push({k:Math.max(hillDepth+.01,elevated.loops.flat().reduce((max,[x,y])=>Math.max(max,AG?y:x+y),-Infinity)),elevated});
     for(const g of B.GR)items.push({k:AG?g.yb:g.yb+g.xc,g});
     for(const e of M.ents){if(e.wallLine||(e.t==='deco'&&!vis[sceneEntityLayer(e)]))continue;for(const wall of gateWalls(e,AG))if(!hillCoversWall(wall,hillZones))items.push({k:wall.k,wall});items.push({k:e.tiledLayer===undefined?(e.placedProp?(AG?e.y+1:e.x+e.y+2):AG?(e.t==='deco'?(e.flat?-1e4+e.y:depthAng(e)):e.y+.5):(e.t==='deco'?(e.flat?-1e4+e.x+e.y:e.x+e.y+1):e.x+e.y+1)):tiledDepth(e,M.w,M.h,AG),e});}
     items.sort((a,b)=>a.k-b.k);isoHB=[];const COV=[],roofs=[];const cur=tool==='obj'||tool==='zone';
     for(const it of items){
       if(it.hill){drawRaisedHills(cx,[it.hill],g2s,S*.44);continue;}
+      if(it.elevated){drawElevationPiece(cx,it.elevated,g2s,S*.44);continue;}
       if(it.wall){stoneWall(cx,it.wall,g2s,S,w,h,it.geometry||geo,wallImage,sheets);continue;}
       if(it.g){const g=it.g,k2=sc*.95/B.CQ,wp=AG?g.c.width*2*S/B.CQ:g.c.width*k2,hp=AG?g.c.height*2*S*ANG_R/B.CQ:g.c.height*k2,p=g2s(g.xc,g.yb);cx.imageSmoothingEnabled=true;cx.drawImage(g.c,p[0]-wp/2,p[1]-hp,wp,hp);cx.imageSmoothingEnabled=false;continue;}
       const e=it.e,sel=e.id===selId;
@@ -347,7 +350,7 @@ export function init2D(root,A){
         pathQ(x,y,1,1);cx.fill();
       }
       drawRegionCollision(cx,M.cfg.outline?.waterZones,g2s);
-      drawRegionCollision(cx,M.cfg.outline?.hillZones||M.cfg.outline?.hillRegions?.map(region=>region.loops),g2s);
+      drawHillCollision(cx,M.cfg.outline?.hillZones||M.cfg.outline?.hillRegions?.map(region=>region.loops),M.cfg.outline?.elevationPieces,g2s);
       cx.restore();cx.fillStyle='rgba(255,40,40,.5)';cx.strokeStyle='rgba(255,120,120,.9)';cx.lineWidth=1;
       for(const q of ruleCtx().objects){zPath(cx,q,g2s);cx.lineWidth=q.k==='line'?Math.max(1,q.th*CELL*view.z):1;cx.fill();cx.stroke();}
       cx.lineWidth=1;
@@ -3786,8 +3789,8 @@ export function init2D(root,A){
     if(same&&!stamps.length){
       preset.cfg.outline={...outline,floorCollision:true};
       const water=rasterWater(outline.waterZones,w,h);
-      const hills=rasterWater(outline.hillZones,w,h);
-      for(let i=0;i<water.length;i++)if(water[i]||hills[i])preset.blk[i]=1;
+      const hills=rasterWater(outline.hillZones,w,h),walk=elevationWalkMask(outline.elevationPieces,w,h);
+      for(let i=0;i<water.length;i++)if(water[i]||hills[i]&&!walk[i])preset.blk[i]=1;else if(hills[i]&&walk[i])preset.blk[i]=0;
       return preset;
     }
     return buildOutlineMap(outline,w,h,{...level,sample:null,goal:null},target,stamps,false,preset,origin);
@@ -3822,7 +3825,7 @@ export function init2D(root,A){
   function paintOutline(m,outline,mask,fill,updateCollision,oldMask,stamps=[],source=null,palette=sheets){
     const {w,h}=m;
     const water=rasterWater(outline.waterZones,w,h);
-    const hills=rasterWater(outline.hillZones,w,h);
+    const hills=rasterWater(outline.hillZones,w,h),walk=elevationWalkMask(outline.elevationPieces,w,h);
     const groundCover=(x,y,i)=>mask[i]||x>0&&mask[i-1]||x+1<w&&mask[i+1]||y>0&&mask[i-w]||y+1<h&&mask[i+w];
     const phase=(v,x,y)=>{const sid=stonePhase(v,0,palette);return sid===null?v:phaseTile(sid,x,y);};
     if(source){
@@ -3847,7 +3850,8 @@ export function init2D(root,A){
         const wasOutside=oldMask&&!oldMask[i];
         m.blk[i]=!mask[i]||(m.blk[i]&&!wasOutside)?1:0;
       }
-      if(water[i]||hills[i])m.blk[i]=1;
+      if(water[i]||hills[i]&&!walk[i])m.blk[i]=1;
+      else if(hills[i]&&walk[i])m.blk[i]=0;
     }
   }
   let outdoorGround,outdoorStone;
@@ -4028,11 +4032,11 @@ export function init2D(root,A){
     if(level?.sample)return buildBuiltinOutline(level,outline,w,h,target,stamps,origin);
     const mask=rasterOutline(outline.loops,w,h);
     const water=rasterWater(outline.waterZones,w,h);
-    const hills=rasterWater(outline.hillZones,w,h);
+    const hills=rasterWater(outline.hillZones,w,h),walk=elevationWalkMask(outline.elevationPieces,w,h);
     const index=p=>p&&p[0]>=0&&p[0]<w&&p[1]>=0&&p[1]<h?p[1]*w+p[0]:-1;
     const shift=p=>p&&[p[0]-origin[0],p[1]-origin[1]];
     const proposed=index(shift(level?.start)),goal=index(shift(level?.goal));
-    const requestedStart=mask[proposed]&&!water[proposed]&&!hills[proposed]?proposed:mask.findIndex((v,i)=>v&&!water[i]&&!hills[i]);
+    const requestedStart=mask[proposed]&&!water[proposed]&&(!hills[proposed]||walk[proposed])?proposed:mask.findIndex((v,i)=>v&&!water[i]&&(!hills[i]||walk[i]));
     if(requestedStart<0)throw Error('Hình chưa có ô nào đi được.');
     const c=defCfg();c.view='iso';c.proj=level?'iso':M.cfg.proj||'iso';c.win='explore';
     if(level)c.outlineTemplate=level.id;
