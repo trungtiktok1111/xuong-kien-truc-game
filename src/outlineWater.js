@@ -30,6 +30,38 @@ export function elevationAt(pieces,x,y){
  return height;
 }
 
+// A single click on a hill chooses the nearest shoreline as the lower landing.
+// The clicked point is the upper landing; height comes from that hill.
+export function autoHillRoute(regions,point,width=3,bounds=null){
+ const region=(regions||[]).find(item=>pointInRegions(point,[item.loops]));
+ if(!region)return null;
+ let nearest=null,dist=Infinity;
+ for(const loop of region.loops)for(let i=0;i<loop.length;i++){
+  const a=loop[i],b=loop[(i+1)%loop.length],dx=b[0]-a[0],dy=b[1]-a[1];
+  const t=Math.max(0,Math.min(1,((point[0]-a[0])*dx+(point[1]-a[1])*dy)/(dx*dx+dy*dy||1)));
+  const edge=[a[0]+dx*t,a[1]+dy*t],d=Math.hypot(point[0]-edge[0],point[1]-edge[1]);
+  if(d<dist){dist=d;nearest={edge,a,b,loop};}
+ }
+ if(!nearest)return null;
+ let vx=point[0]-nearest.edge[0],vy=point[1]-nearest.edge[1];
+ if(Math.hypot(vx,vy)<.1){
+  const center=nearest.loop.reduce(([x,y],q)=>[x+q[0]/nearest.loop.length,y+q[1]/nearest.loop.length],[0,0]);
+  vx=center[0]-nearest.edge[0];vy=center[1]-nearest.edge[1];
+ }
+ const length=Math.hypot(vx,vy)||1;vx/=length;vy/=length;
+ const distance=Math.max(1.5,Math.min(4,width));
+ let start=[nearest.edge[0]-vx*distance,nearest.edge[1]-vy*distance];
+ if(bounds)start=[Math.max(0,Math.min(bounds[0],start[0])),Math.max(0,Math.min(bounds[1],start[1]))];
+ if(pointInRegions(start,[region.loops])){
+  const dx=nearest.b[0]-nearest.a[0],dy=nearest.b[1]-nearest.a[1],l=Math.hypot(dx,dy)||1;
+  const normal=[-dy/l,dx/l];
+  const q=[nearest.edge[0]+normal[0]*distance,nearest.edge[1]+normal[1]*distance];
+  start=pointInRegions(q,[region.loops])?[nearest.edge[0]-normal[0]*distance,nearest.edge[1]-normal[1]*distance]:q;
+  if(bounds)start=[Math.max(0,Math.min(bounds[0],start[0])),Math.max(0,Math.min(bounds[1],start[1]))];
+ }
+ return {start,end:[...point],height:hillHeight(region.height),region};
+}
+
 export function drawElevationPiece(ctx,piece,project,unit){
  if(!piece?.loops?.length||!unit)return;
  const h=Math.max(0,Math.min(48,+piece.elevation||0))*unit;
