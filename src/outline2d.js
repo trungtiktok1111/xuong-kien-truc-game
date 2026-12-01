@@ -147,6 +147,50 @@ export function wallSurface(wall,project,unit,geometry){
  return {front:near?first:second,back:near?second:first,high};
 }
 
+// Calibrate each construction block to the segment's target height and anchor-derived
+// width. Use one shared pitch to keep the sequence regular, and modestly widen narrow
+// pieces to close seams. Sprites stay upright: rotating the image tilts its axis.
+export function computeModulePlacements(seg,modules){
+ if(!modules.length)return [];
+ const {a,b,phase,thickness,inward,heightUnits}=seg;
+ const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+ if(!length)return [];
+ const end=phase+length;
+ const widths=modules.map(module=>{
+  const body=Math.max(.05,module.bodyHeight||1),scale=heightUnits/body;
+  return Math.max(.08,body*(module.aspect||.55)*scale,thickness*1.1);
+ });
+ const sortedWidths=[...widths].sort((x,y)=>x-y),blockWidth=sortedWidths[Math.floor(sortedWidths.length/2)];
+ const pitch=Math.max(.08,blockWidth*.72);
+ const placements=[];
+ const first=Math.ceil((phase-pitch*.5)/pitch);
+ for(let n=first;;n++){
+  const center=(n+.5)*pitch;
+  if(center>=end)break;
+  if(center<phase||center>=end)continue;
+  const t=(center-phase)/Math.max(.001,length);
+  if(t<0||t>1)continue;
+  const moduleIndex=((Math.floor(center/pitch)%modules.length)+modules.length)%modules.length;
+  const x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;
+  const [nx,ny]=inward;
+  const setback=Math.max(thickness,widths[moduleIndex]*.8)/2;
+  placements.push({point:[x+nx*setback,y+ny*setback],moduleIndex,widthUnits:Math.max(widths[moduleIndex],pitch)*1.12,heightUnits});
+ }
+ return placements;
+}
+
+export function drawModulePlacements(cx,project,unit,placements,modules){
+ for(const {point,moduleIndex,widthUnits,heightUnits} of placements){
+  const module=modules[moduleIndex],sheet=module.sheetData,tw=sheet.tw,step=tw+(sheet.margin||0),idx=0;
+  const cols=sheet.cols||1,sx=(idx%cols)*step,sy=Math.floor(idx/cols)*step,bounds=module.bounds||[0,0,1,1];
+  const sw=(bounds[2]-bounds[0])*tw,sh=(bounds[3]-bounds[1])*tw;
+  const dw=widthUnits*unit,dh=heightUnits*unit,[px,py]=project(...point);
+  cx.save();cx.translate(px,py);
+  cx.drawImage(sheet.img,sx+bounds[0]*tw,sy+bounds[1]*tw,sw,sh,-dw/2,-dh,dw,dh);
+  cx.restore();
+ }
+}
+
 export function stoneWall(cx,wall,project,unit,w,h,geometry,texture=null,sheets=null){
  if(wall.removed)return;
  if(wall.material&&sheets){
@@ -166,39 +210,9 @@ export function stoneWall(cx,wall,project,unit,w,h,geometry,texture=null,sheets=
  if(moduleWall){
   // The selected objects are the perimeter wall itself; omit the ordinary wall
   // faces and corner caps so assets do not become decoration on a backing wall.
-  const length=Math.hypot(wall.b[0]-wall.a[0],wall.b[1]-wall.a[1]);
-  const phase=wall.phase||0,end=phase+length;
-  // Calibrate each construction block to the wall height and anchor-derived width.
-  // Use one shared pitch to keep the sequence regular, and modestly widen narrow
-  // pieces to close seams. Sprites stay upright: rotating the image tilts its axis.
-  const targetHigh=high/unit,widths=modules.map(module=>{
-   const body=Math.max(.05,module.bodyHeight||1),scale=targetHigh/body;
-   return Math.max(.08,body*(module.aspect||.55)*scale,(wall.thickness??WALL_THICKNESS)*1.1);
-  });
-  const sortedWidths=[...widths].sort((a,b)=>a-b),blockWidth=sortedWidths[Math.floor(sortedWidths.length/2)];
-  const pitch=Math.max(.08,blockWidth*.72);
-  {
-   const first=Math.ceil((phase-pitch*.5)/pitch);
-   for(let n=first;;n++){
-    const center=(n+.5)*pitch;
-    if(center>=end)break;
-    if(center<phase||center>=end)continue;
-    const t=(center-phase)/Math.max(.001,length);
-    if(t<0||t>1)continue;
-    const moduleIndex=((Math.floor(center/pitch)%modules.length)+modules.length)%modules.length;
-    const module=modules[moduleIndex];
-    const x=wall.a[0]+(wall.b[0]-wall.a[0])*t,y=wall.a[1]+(wall.b[1]-wall.a[1])*t;
-    const [nx,ny]=wall.inward||[0,0];
-    const setback=Math.max(wall.thickness??WALL_THICKNESS,widths[moduleIndex]*.8)/2;
-    const [px,py]=project(x+nx*setback,y+ny*setback),sheet=module.sheetData,tw=sheet.tw,step=tw+(sheet.margin||0),idx=0;
-    const cols=sheet.cols||1,sx=(idx%cols)*step,sy=Math.floor(idx/cols)*step,bounds=module.bounds||[0,0,1,1];
-    const sw=(bounds[2]-bounds[0])*tw,sh=(bounds[3]-bounds[1])*tw;
-    const dw=Math.max(widths[moduleIndex],pitch)*unit*1.12,dh=targetHigh*unit;
-    cx.save();cx.translate(px,py);
-    cx.drawImage(sheet.img,sx+bounds[0]*tw,sy+bounds[1]*tw,sw,sh,-dw/2,-dh,dw,dh);
-    cx.restore();
-   }
-  }
+  const targetHigh=high/unit;
+  const placements=computeModulePlacements({a:wall.a,b:wall.b,phase:wall.phase||0,thickness:wall.thickness??WALL_THICKNESS,inward:wall.inward||[0,0],heightUnits:targetHigh},modules);
+  drawModulePlacements(cx,project,unit,placements,modules);
   return;
  }
  if(textured){
