@@ -1,4 +1,6 @@
 import {rasterOutline} from './mapCollision.js';
+import {computeModulePlacements,drawModulePlacements} from './outline2d.js';
+import {computeTilePlacements,drawTilePlacements} from './outlineTile.js';
 
 export function waterZonesFromPieces(pieces){
  return pieces.filter(piece=>piece.operation==='water').map(piece=>piece.loops);
@@ -10,7 +12,7 @@ export function hillZonesFromPieces(pieces){
 
 export const hillHeight=value=>Math.max(1,Math.min(48,Number(value)||4));
 export function hillRegionsFromPieces(pieces){
- return pieces.filter(piece=>piece.operation==='hill').map(piece=>({loops:piece.loops,height:hillHeight(piece.height)}));
+ return pieces.filter(piece=>piece.operation==='hill').map(piece=>({loops:piece.loops,height:hillHeight(piece.height),material:piece.material,modules:piece.modules}));
 }
 
 export function elevationWalkMask(pieces,w,h){
@@ -265,13 +267,14 @@ export function hillContours(loops,height=4){
  }));
 }
 
-export function drawRaisedHills(ctx,regions,project,unit,elevationPieces=[]){
+export function drawRaisedHills(ctx,regions,project,unit,elevationPieces=[],sheets=[]){
  if(!regions?.length||!unit)return;
  ctx.save();
  for(const region of regions){
   const contours=hillContours(region.loops.map(roundedHillLoop),region.height),height=hillHeight(region.height)*unit;
   const elevations=[0,.48,1];
   const cutouts=piecesOnRegion(region,elevationPieces);
+  const flatTile=!region.modules?.length&&region.material?sheets.find(sheet=>sheet?.name===region.material&&sheet.img):null;
   ctx.save();
   if(cutouts.length){
    // Exclude each stair/trail's own footprint from the hill's slope fill (even-odd), so the
@@ -300,19 +303,24 @@ export function drawRaisedHills(ctx,regions,project,unit,elevationPieces=[]){
    ctx.closePath();
   }
   ctx.fillStyle='#4d563c';ctx.fill('evenodd');
+  if(flatTile){ctx.save();ctx.clip('evenodd');drawTilePlacements(ctx,project,unit,computeTilePlacements(contours[0]),flatTile);ctx.restore();}
   for(let level=0;level<2;level++){
    const faces=[];
    for(let ring=0;ring<contours[level].length;ring++){
     const lower=contours[level][ring],upper=contours[level+1][ring];
+    let phase=0;
     for(let i=0;i<lower.length;i++){
      const j=(i+1)%lower.length;
      const a=project(...lower[i]),b=project(...lower[j]),c=project(...upper[j]),d=project(...upper[i]);
      const shade=Math.max(-.12,Math.min(.12,(b[0]-a[0])/(Math.hypot(b[0]-a[0],b[1]-a[1])||1)*.12));
-     faces.push({a,b,c,d,depth:(a[1]+b[1])/2,shade});
+     const segLength=Math.hypot(lower[j][0]-lower[i][0],lower[j][1]-lower[i][1]);
+     faces.push({a,b,c,d,depth:(a[1]+b[1])/2,shade,worldA:lower[i],worldB:lower[j],phase});
+     phase+=segLength;
     }
    }
    faces.sort((a,b)=>a.depth-b.depth);
-   for(const {a,b,c,d,shade} of faces){
+   const heightUnits=(elevations[level+1]-elevations[level])*hillHeight(region.height);
+   for(const {a,b,c,d,shade,worldA,worldB,phase} of faces){
     ctx.beginPath();ctx.moveTo(a[0],a[1]-height*elevations[level]);
     ctx.lineTo(b[0],b[1]-height*elevations[level]);
     ctx.lineTo(c[0],c[1]-height*elevations[level+1]);
@@ -320,6 +328,10 @@ export function drawRaisedHills(ctx,regions,project,unit,elevationPieces=[]){
     const light=Math.round((level?40:34)+shade*45);
     ctx.fillStyle=`hsl(73 17% ${light}%)`;ctx.fill();
     ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.8;ctx.stroke();
+    if(region.modules?.length){
+     const placements=computeModulePlacements({a:worldA,b:worldB,phase,thickness:0,inward:[0,0],heightUnits},region.modules);
+     drawModulePlacements(ctx,project,unit,placements,region.modules);
+    }
    }
    const upperLevel=level+1;
    ctx.beginPath();
@@ -333,6 +345,11 @@ export function drawRaisedHills(ctx,regions,project,unit,elevationPieces=[]){
    }
    ctx.fillStyle=upperLevel===1?'#768065':'#89937a';ctx.fill('evenodd');
    ctx.strokeStyle=upperLevel===1?'#aab091':'#c5c7a5';ctx.lineWidth=1.2;ctx.stroke();
+   if(flatTile&&upperLevel===2){
+    ctx.save();ctx.clip('evenodd');
+    drawTilePlacements(ctx,(x,y)=>{const p=project(x,y);return [p[0],p[1]-height*elevations[upperLevel]];},unit,computeTilePlacements(contours[upperLevel]),flatTile);
+    ctx.restore();
+   }
   }
   ctx.restore();
  }

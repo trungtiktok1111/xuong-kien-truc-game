@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {hillHeightAtPoint, elevationAt, piecesOnRegion} from '../src/outlineWater.js';
+import {hillHeightAtPoint, elevationAt, piecesOnRegion, hillRegionsFromPieces} from '../src/outlineWater.js';
 
 const square={loops:[[[0,0],[10,0],[10,10],[0,10]]],height:4}; // height=4 -> peak=0, contour factors [1,.88,.72]
 
@@ -51,4 +51,17 @@ test('piecesOnRegion finds only stairs/trails landing inside this region',()=>{
  const addPiece={operation:'add',route:null};
  assert.deepEqual(piecesOnRegion(hillA,[stairA,stairB,addPiece]),[stairA]);
  assert.deepEqual(piecesOnRegion(hillB,[stairA,stairB,addPiece]),[stairB]);
+});
+
+test('hillRegionsFromPieces carries material/modules through from the hill piece',()=>{
+ const pieces=[{id:'h1',operation:'hill',loops:square.loops,height:4,material:'Đá xám',modules:[{bodyHeight:1,aspect:1,bounds:[0,0,1,1],sheetData:{img:{},tw:64}}]}];
+ const [region]=hillRegionsFromPieces(pieces);
+ assert.equal(region.material,'Đá xám');
+ assert.equal(region.modules.length,1);
+});
+test('hillRegionsFromPieces leaves material/modules undefined when the piece has none (back-compat)',()=>{
+ const pieces=[{id:'h1',operation:'hill',loops:square.loops,height:4}];
+ const [region]=hillRegionsFromPieces(pieces);
+ assert.equal(region.material,undefined);
+ assert.equal(region.modules,undefined);
 });

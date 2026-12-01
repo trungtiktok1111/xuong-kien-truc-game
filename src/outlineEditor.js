@@ -203,10 +203,20 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  const hillHeightInput=el('input',{type:'number',min:1,max:48,step:1,value:4,'aria-label':'Chiều cao đồi núi (ô)',class:'outline-num'});
  const hillHeightRange=el('input',{type:'range',min:1,max:48,step:1,value:4,'aria-label':'Kéo chọn độ cao đồi núi',style:'width:108px;vertical-align:middle'});
  const hillHeightLabel=el('label',{},'Cao ',hillHeightInput,' / 48 ô');
+ const hillMaterialSelect=el('select',{'aria-label':'Vật liệu xây cho sườn đồi'});
+ hillMaterialSelect.onchange=()=>{
+  const value=hillMaterialSelect.value;
+  if(!pickedPiece||!pieces.some(piece=>piece.id===pickedPiece&&piece.operation==='hill'))return;
+  record();
+  const module=(map.cfg.outline?.wallModules||[]).find(item=>item.sheet===value);
+  pieces=pieces.map(piece=>piece.id===pickedPiece?{...piece,material:value||undefined,modules:value&&module?[module]:undefined}:piece);
+  draw();
+ };
  const hillHeightPanel=el('div',{class:'outline-hill-height-panel',style:'position:absolute;z-index:8;display:none;padding:8px 10px;border:1px solid #c5c7a5;border-radius:8px;background:#1a2931;color:#f5ead0;box-shadow:0 5px 18px #000a;white-space:nowrap;pointer-events:auto'},
   el('strong',{},'Đồi núi · '),B('−',()=>{hillHeightInput.value=hillHeight(+hillHeightInput.value-1);hillHeightInput.onchange();}),
   hillHeightLabel,B('+',()=>{hillHeightInput.value=hillHeight(+hillHeightInput.value+1);hillHeightInput.onchange();}),
   hillHeightRange,B('Đỉnh nhọn',()=>{hillHeightInput.value=48;hillHeightInput.onchange();}),
+  el('label',{},' Vật liệu xây ',hillMaterialSelect),
   B('×',()=>{pickedPiece=null;draw();}));
  hillHeightPanel.onpointerdown=e=>e.stopPropagation();
  hillHeightRange.oninput=()=>{hillHeightInput.value=hillHeightRange.value;hillHeightInput.onchange();};
@@ -314,6 +324,15 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   for(const [id,tile] of templateTiles)tile.setAttribute('aria-pressed',String(id===placement?.template?.id));
   const hillPiece=pieces.find(piece=>piece.id===pickedPiece&&piece.operation==='hill');
   hillHeightPanel.style.display=hillPiece?'block':'none';
+  if(hillPiece){
+   const names=[...new Set([
+    ...(map.cfg.outline?.wallMaterials||(map.cfg.outline?.wallMaterial?[map.cfg.outline.wallMaterial]:[])),
+    ...(map.cfg.outline?.wallModules||[]).map(module=>module.sheet).filter(Boolean)
+   ])];
+   hillMaterialSelect.replaceChildren(el('option',{value:''},'Mặc định'),...names.map(name=>el('option',{value:name},name)));
+   hillMaterialSelect.value=hillPiece.material||'';
+   hillMaterialSelect.disabled=!names.length;
+  }
   if(hillPiece&&canvas.clientWidth){
    const points=hillPiece.loops.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
    const left=xp((Math.min(...xs)+Math.max(...xs))/2)*canvas.clientWidth/canvas.width;
