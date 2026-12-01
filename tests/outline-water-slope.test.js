@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {hillHeightAtPoint, elevationAt} from '../src/outlineWater.js';
+
+const square={loops:[[[0,0],[10,0],[10,10],[0,10]]],height:4}; // height=4 -> peak=0, contour factors [1,.88,.72]
+
+test('hillHeightAtPoint is full height at the centroid',()=>{
+ assert.equal(hillHeightAtPoint(square,[5,5]),4);
+});
+test('hillHeightAtPoint is zero at the base boundary',()=>{
+ assert.ok(Math.abs(hillHeightAtPoint(square,[5,0])-0)<1e-6);
+});
+test('hillHeightAtPoint is full height at the inner (peak) contour boundary',()=>{
+ // peak ring sits at radius 0.72 * (distance from centroid to base along this ray = 5)
+ assert.ok(Math.abs(hillHeightAtPoint(square,[5,5-5*.72])-4)<1e-6);
+});
+test('hillHeightAtPoint is half of the mid-tier height partway between the mid and base rings',()=>{
+ // mid ring at radius .88*5=4.4 (height .48*4=1.92), base ring at radius 5 (height 0)
+ // ratio .94 is halfway between .88 and 1 -> height = .5 * 1.92
+ assert.ok(Math.abs(hillHeightAtPoint(square,[5,5-5*.94])-.96)<1e-6);
+});
+test('hillHeightAtPoint stays within [0,height] and finite for a point inside a ring-shaped (holed) hill',()=>{
+ const ring={loops:[[[0,0],[10,0],[10,10],[0,10]],[[3,3],[7,3],[7,7],[3,7]]],height:4};
+ for(const point of [[1.5,5],[5,1.5],[8.5,5],[5,8.5]]){
+  const h=hillHeightAtPoint(ring,point);
+  assert.ok(Number.isFinite(h)&&h>=0&&h<=4,`height ${h} out of range at ${point}`);
+ }
+});
+
+test('elevationAt follows the hill slope under a stair instead of a flat linear ramp',()=>{
+ const hill={loops:square.loops,height:4};
+ const stair={operation:'stair',route:[[5,0],[5,5]],elevation:4,loops:[[[4.5,0],[5.5,0],[5.5,5],[4.5,5]]]};
+ // Stair runs from the base edge (5,0) to the centroid (5,5). Its own linear-in-t guess
+ // would give height=2 at the midpoint (5,2.5); the real hill slope there is much higher
+ // because most of the "height gain" on a hill happens near the peak, not spread evenly.
+ const flatGuess=2.5/5*4; // what the OLD linear formula gives at t=.5
+ const real=elevationAt([stair],5,2.5,[hill]);
+ assert.ok(Math.abs(real-flatGuess)>0.3);
+});
+test('elevationAt falls back to the old linear guess when the stair\'s target hill is missing',()=>{
+ const stair={operation:'stair',route:[[5,0],[5,5]],elevation:4,loops:[[[4.5,0],[5.5,0],[5.5,5],[4.5,5]]]};
+ const flatGuess=2.5/5*4;
+ assert.ok(Math.abs(elevationAt([stair],5,2.5,[])-flatGuess)<1e-6);
+});

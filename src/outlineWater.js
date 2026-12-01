@@ -17,17 +17,53 @@ export function elevationWalkMask(pieces,w,h){
  return rasterWater((pieces||[]).filter(piece=>piece.elevation>0||['stair','trail'].includes(piece.operation)).map(piece=>piece.loops),w,h);
 }
 
-export function elevationAt(pieces,x,y){
+export function elevationAt(pieces,x,y,hillRegions=[]){
  let height=0;
  for(const piece of pieces||[]){
   if(!piece.elevation||!pointInRegions([x,y],[piece.loops]))continue;
   if(piece.route){
    const [[ax,ay],[bx,by]]=piece.route,dx=bx-ax,dy=by-ay;
    const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
-   height=Math.max(height,t*piece.elevation);
+   const target=hillRegions.find(region=>pointInRegions(piece.route[1],[region.loops]));
+   if(target)height=Math.max(height,hillHeightAtPoint(target,[ax+dx*t,ay+dy*t]));
+   else height=Math.max(height,t*piece.elevation);
   }else height=Math.max(height,piece.elevation);
  }
  return height;
+}
+
+// The height at any point on a hill's own slope, following the same per-loop
+// contour-shrink factors `hillContours` uses to draw it (so a stair's own
+// height-at-t can match the real slope instead of climbing linearly).
+export function hillHeightAtPoint(region,point){
+ const H=hillHeight(region.height),loops=region.loops;
+ const loopIndex=loops.findIndex(loop=>insideLoop(point,loop));
+ if(loopIndex<0)return 0;
+ const loop=loops[loopIndex];
+ const centroid=[loop.reduce((n,p)=>n+p[0],0)/loop.length,loop.reduce((n,p)=>n+p[1],0)/loop.length];
+ const dx0=point[0]-centroid[0],dy0=point[1]-centroid[1],P=Math.hypot(dx0,dy0);
+ if(P<1e-9)return H;
+ const dirX=dx0/P,dirY=dy0/P;
+ let B=Infinity;
+ for(let i=0;i<loop.length;i++){
+  const a=loop[i],b=loop[(i+1)%loop.length];
+  const ex=b[0]-a[0],ey=b[1]-a[1];
+  const rx=a[0]-centroid[0],ry=a[1]-centroid[1];
+  const denom=ex*dirY-ey*dirX;
+  if(Math.abs(denom)<1e-12)continue;
+  const s=(ex*ry-ey*rx)/denom,u=(dirX*ry-dirY*rx)/denom;
+  if(s>1e-9&&u>=-1e-9&&u<=1+1e-9&&s<B)B=s;
+ }
+ if(!Number.isFinite(B)||B<=0)return H;
+ const ratio=Math.max(0,Math.min(1,P/B));
+ const peak=Math.max(0,Math.min(1,(H-4)/44));
+ const holes=loops.map((other,i)=>loops.reduce((count,sibling,j)=>count+(i!==j&&insideLoop(other[0],sibling)?1:0),0)%2===1);
+ const scaleAt=scale=>holes[loopIndex]?(2-scale)*(1-peak)+scale*peak:scale;
+ const r1=scaleAt(.88-.52*peak),r2=scaleAt(.72-.712*peak);
+ if(ratio<=r2)return H;
+ if(ratio>=1)return 0;
+ if(ratio>=r1)return (1-ratio)/(1-r1)*(.48*H);
+ return .48*H+(r1-ratio)/(r1-r2)*(H-.48*H);
 }
 
 // A single click on a hill chooses the nearest shoreline as the lower landing.
@@ -62,7 +98,7 @@ export function autoHillRoute(regions,point,width=3,bounds=null){
  return {start,end:[...point],height:hillHeight(region.height),region};
 }
 
-export function drawElevationPiece(ctx,piece,project,unit){
+export function drawElevationPiece(ctx,piece,project,unit,hillRegions=[]){
  if(!piece?.loops?.length||!unit)return;
  const h=Math.max(0,Math.min(48,+piece.elevation||0))*unit;
  ctx.save();
@@ -70,8 +106,15 @@ export function drawElevationPiece(ctx,piece,project,unit){
   const [a,b]=piece.route,dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
   const width=Math.max(1,Math.min(32,+piece.width||3));
   const nx=-dy/len*width/2,ny=dx/len*width/2,count=piece.operation==='stair'?Math.max(8,Math.ceil(len*2)):Math.max(16,Math.ceil(len*3));
+  const target=hillRegions.find(region=>pointInRegions(b,[region.loops]));
+  const rawHeightAt=v=>target?hillHeightAtPoint(target,[a[0]+dx*v,a[1]+dy*v]):v*(piece.elevation||0);
+  const zAt=v=>{
+   const raw=rawHeightAt(v);
+   if(piece.operation!=='stair'||!(piece.elevation>0))return raw*unit;
+   return Math.floor(raw/piece.elevation*count)/count*h;
+  };
   for(let i=0;i<count;i++){
-   const t=i/count,u=(i+1)/count,z0=(piece.operation==='stair'?Math.floor(t*count)/count:t)*h,z1=(piece.operation==='stair'?Math.floor(u*count)/count:u)*h;
+   const t=i/count,u=(i+1)/count,z0=zAt(t),z1=zAt(u);
    const corner=(v,side,z)=>{const p=project(a[0]+dx*v+nx*side,a[1]+dy*v+ny*side);return [p[0],p[1]-z];};
    const quad=[corner(t,-1,z0),corner(t,1,z0),corner(u,1,z1),corner(u,-1,z1)];
    ctx.beginPath();ctx.moveTo(...quad[0]);for(const p of quad.slice(1))ctx.lineTo(...p);ctx.closePath();
