@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,drawElevationPiece} from '../src/outlineWater.js';
+import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,drawElevationPiece,autoHillRoute,pointInRegions} from '../src/outlineWater.js';
 import {rasterOutline} from '../src/mapCollision.js';
 
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
@@ -112,4 +112,16 @@ test('cầu thang và đường mòn mở lối lên đồi, sàn tầng trên g
  const overlay={canvas:{width:320,height:240},save(){},restore(){},beginPath(){},rect(){},moveTo(){},lineTo(){},closePath(){},clip(rule){clips.push(rule);},fill(){},stroke(){}};
  drawHillCollision(overlay,[[rect(0,0,6,4)]],[ramp],(x,y)=>[x,y]);
  assert.deepEqual(clips,['evenodd','evenodd'],'lối đi được khoét khỏi vùng chặn núi');
+});
+
+test('một cú nhấp trên đồi tự chọn chân đồi và chiều cao của chính đồi đó',()=>{
+ const hills=[{loops:[rect(4,4,12,12)],height:17},{loops:[rect(16,4,24,12)],height:32}];
+ const first=autoHillRoute(hills,[6,8],3,[28,16]);
+ assert.equal(first.height,17);
+ assert.deepEqual(first.end,[6,8]);
+ assert.equal(pointInRegions(first.start,[hills[0].loops]),false);
+ const second=autoHillRoute(hills,[19,8],3,[28,16]);
+ assert.equal(second.height,32);
+ assert.equal(pointInRegions(second.start,[hills[1].loops]),false);
+ assert.equal(autoHillRoute(hills,[14,8],3,[28,16]),null);
 });
