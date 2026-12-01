@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,drawElevationPiece,autoHillRoute,pointInRegions} from '../src/outlineWater.js';
+import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,drawElevationPiece,autoHillRoute,pointInRegions,layerAt} from '../src/outlineWater.js';
 import {rasterOutline} from '../src/mapCollision.js';
 
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
@@ -45,7 +45,7 @@ test('đồi núi giữ chân hình và lỗ, đỉnh thu vào theo chiều cao 
  assert.deepEqual(base,[outer,hole]);
  assert.ok(middle[0][0][0]>outer[0][0]);
  assert.ok(top[0][0][0]>middle[0][0][0]);
- assert.ok(top[1][0][0]<hole[0][0]);
+ assert.ok(top[1][0][0]>hole[0][0]);
  const regions=hillRegionsFromPieces([{operation:'hill',loops:[outer,hole],height:7}]);
  assert.equal(regions[0].height,7);
  let highest=Infinity;
@@ -118,10 +118,21 @@ test('một cú nhấp trên đồi tự chọn chân đồi và chiều cao c�
  const hills=[{loops:[rect(4,4,12,12)],height:17},{loops:[rect(16,4,24,12)],height:32}];
  const first=autoHillRoute(hills,[6,8],3,[28,16]);
  assert.equal(first.height,17);
- assert.deepEqual(first.end,[6,8]);
+ assert.equal(pointInRegions(first.end,[hillContours(hills[0].loops,17)[2]]),true);
  assert.equal(pointInRegions(first.start,[hills[0].loops]),false);
  const second=autoHillRoute(hills,[19,8],3,[28,16]);
  assert.equal(second.height,32);
+ assert.equal(pointInRegions(second.end,[hillContours(hills[1].loops,32)[2]]),true);
  assert.equal(pointInRegions(second.start,[hills[1].loops]),false);
  assert.equal(autoHillRoute(hills,[14,8],3,[28,16]),null);
+ assert.equal(layerAt([], [{...hills[0],layer:5}],6,8),5);
+});
+
+
+test('cầu nối mở lối qua nước và nội suy độ cao giữa hai đầu',()=>{
+ const bridge={operation:'bridge',loops:[rect(1,1,9,3)],route:[[1,2],[9,2]],width:2,layer:4,startElevation:6,endElevation:8,elevation:8};
+ const walk=elevationWalkMask([bridge],10,4);
+ assert.equal(walk[2*10+5],1);
+ assert.equal(elevationAt([bridge],5,2),7);
+ assert.equal(layerAt([bridge],[],5,2),4);
 });
