@@ -86,25 +86,23 @@ test('waterZonesFromPieces leaves material undefined when the piece has none',()
  assert.equal(zone.material,undefined);
 });
 
-test('drawRaisedHills does not crash when a hill piece\'s stored module (as the editor writes it, with no sheetData) is rendered — reproduces the editor\'s wallModules shape',()=>{
- // A hill only ever stores a material NAME (map.cfg.outline.wallModules entries never carry
- // sheetData themselves — that is resolved fresh at draw time from `sheets`, the same way
- // outlineWallImage() does it for walls). Pass a realistic wallModules catalog entry (no
- // sheetData) as the 7th argument to prove drawRaisedHills resolves it itself, not from the
- // piece/region.
+test('drawRaisedHills tiles a continuous texture across the slope when a hill material resolves against sheets, without crashing',()=>{
+ // A hill stores a material NAME only, resolved fresh at draw time against the live `sheets` —
+ // same as a wall's own wallMaterial is resolved by outlineWallImage(). No module/prop
+ // mechanism is involved for hills (that was tried and rejected — it looked like a row of
+ // standalone props stuck into the hillside instead of a textured surface).
  const region={loops:square.loops,height:4,material:'Đá xám'};
- const wallModules=[{bodyHeight:1,aspect:.5,bounds:[0,0,1,1],sheet:'Đá xám',label:'Đá xám'}];
  const calls=[];
  const project=(x,y)=>[x*10,y*10];
- const ctx={save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},stroke(){},clip(){},translate(){},drawImage(...args){calls.push(args);},set fillStyle(v){},set strokeStyle(v){},set lineWidth(v){}};
- assert.doesNotThrow(()=>drawRaisedHills(ctx,[region],project,1,[],[{name:'Đá xám',img:{},tw:64}],wallModules));
- assert.ok(calls.length>0,'expected the resolved module to actually draw');
+ const ctx={save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},stroke(){},clip(){},rect(){},transform(){},set imageSmoothingEnabled(v){},drawImage(...args){calls.push(args);},set fillStyle(v){},set strokeStyle(v){},set lineWidth(v){}};
+ assert.doesNotThrow(()=>drawRaisedHills(ctx,[region],project,1,[],[{name:'Đá xám',img:{},tw:64}]));
+ assert.ok(calls.length>0,'expected the resolved material to tile across at least one slope face');
 });
 test('drawRaisedHills does not crash and draws nothing extra when the material name matches no sheet',()=>{
  const region={loops:square.loops,height:4,material:'Không tồn tại'};
  const project=(x,y)=>[x*10,y*10];
  const ctx={save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},stroke(){},clip(){},drawImage(){throw Error('should not draw');},set fillStyle(v){},set strokeStyle(v){},set lineWidth(v){}};
- assert.doesNotThrow(()=>drawRaisedHills(ctx,[region],project,1,[],[],[{sheet:'Đá xám',bodyHeight:1,aspect:1,bounds:[0,0,1,1]}]));
+ assert.doesNotThrow(()=>drawRaisedHills(ctx,[region],project,1,[],[]));
 });
 
 test('hillHeightAtPoint picks the boundary crossing beyond the point, not just the nearest one, on a concave (L-shaped) hill',()=>{

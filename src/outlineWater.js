@@ -1,5 +1,5 @@
 import {rasterOutline} from './mapCollision.js';
-import {computeModulePlacements,drawModulePlacements} from './outline2d.js';
+import {drawTiledTexture} from './outline2d.js';
 import {computeTilePlacements,drawTilePlacements} from './outlineTile.js';
 
 // A map saved before water pieces could carry a material stores `waterZones` as bare
@@ -20,15 +20,11 @@ export function hillRegionsFromPieces(pieces){
  return pieces.filter(piece=>piece.operation==='hill').map(piece=>({loops:piece.loops,height:hillHeight(piece.height),material:piece.material}));
 }
 
-// A chosen material is stored as a name only (never as a resolved sprite — a copy of a
-// map.cfg.outline.wallModules entry never carries sheetData, the same way a wall's own
-// wallMaterial/wallModules never do until outlineWallImage() resolves them against the
-// live `sheets` at draw time). Mirror that here instead of storing resolved modules on pieces.
-function resolveMaterialModules(material,wallModules,sheets){
- if(!material)return [];
- return (wallModules||[]).filter(module=>module.sheet===material)
-  .map(module=>({...module,sheetData:(sheets||[]).find(sheet=>sheet?.name===module.sheet)}))
-  .filter(module=>module.sheetData?.img);
+// A chosen material is stored as a name only, resolved against the live `sheets` at draw
+// time (the same way a wall's own wallMaterial is resolved by outlineWallImage) — never as a
+// resolved image on the piece itself.
+function resolveMaterialImage(material,sheets){
+ return material?(sheets||[]).find(sheet=>sheet?.name===material&&sheet.img)?.img:null;
 }
 
 export function elevationWalkMask(pieces,w,h){
@@ -124,7 +120,7 @@ export function autoHillRoute(regions,point,width=3,bounds=null){
  return {start,end:[...point],height:hillHeight(region.height),region};
 }
 
-export function drawElevationPiece(ctx,piece,project,unit,hillRegions=[],sheets=[],wallModules=[]){
+export function drawElevationPiece(ctx,piece,project,unit,hillRegions=[],sheets=[]){
  if(!piece?.loops?.length||!unit)return;
  const h=Math.max(0,Math.min(48,+piece.elevation||0))*unit;
  ctx.save();
@@ -155,11 +151,8 @@ export function drawElevationPiece(ctx,piece,project,unit,hillRegions=[],sheets=
    ctx.fillStyle=piece.operation==='stair'?(i%2?'#c9b69a':'#e4d1ae'):(i%3?'#a59a72':'#b8a882');ctx.fill();
    ctx.strokeStyle=piece.operation==='stair'?'#695d4a':'#777057';ctx.lineWidth=piece.operation==='stair'?1:.35;ctx.stroke();
   }
-  const resolvedModules=resolveMaterialModules(piece.material,wallModules,sheets);
-  if(resolvedModules.length){
-   const placements=computeModulePlacements({a,b,phase:0,thickness:width,inward:[0,0],heightUnits:piece.elevation||0},resolvedModules);
-   drawModulePlacements(ctx,project,unit,placements,resolvedModules);
-  }
+  const materialImg=resolveMaterialImage(piece.material,sheets);
+  if(materialImg)drawTiledTexture(ctx,project(...a),project(...b),h,materialImg);
  }else{
   ctx.beginPath();for(const loop of piece.loops){if(!loop.length)continue;const first=project(...loop[0]);ctx.moveTo(first[0],first[1]-h);
    for(const point of loop.slice(1)){const p=project(...point);ctx.lineTo(p[0],p[1]-h);}ctx.closePath();}
@@ -308,7 +301,7 @@ export function hillContours(loops,height=4){
  }));
 }
 
-export function drawRaisedHills(ctx,regions,project,unit,elevationPieces=[],sheets=[],wallModules=[]){
+export function drawRaisedHills(ctx,regions,project,unit,elevationPieces=[],sheets=[]){
  if(!regions?.length||!unit)return;
  ctx.save();
  // Clip out a cutout piece's footprint at a given screen-space z-offset, matching whichever
@@ -337,8 +330,8 @@ export function drawRaisedHills(ctx,regions,project,unit,elevationPieces=[],shee
   const contours=hillContours(region.loops.map(roundedHillLoop),region.height),height=hillHeight(region.height)*unit;
   const elevations=[0,.48,1];
   const cutouts=piecesOnRegion(region,elevationPieces);
-  const resolvedModules=resolveMaterialModules(region.material,wallModules,sheets);
-  const flatTile=!resolvedModules.length&&region.material?sheets.find(sheet=>sheet?.name===region.material&&sheet.img):null;
+  const materialImg=resolveMaterialImage(region.material,sheets);
+  const flatTile=region.material?sheets.find(sheet=>sheet?.name===region.material&&sheet.img):null;
   ctx.save();
   const clipped0=clipExcluding(cutouts,contours[0],0);
   // An opaque footprint keeps water and the background from showing between slope facets.
@@ -369,17 +362,19 @@ export function drawRaisedHills(ctx,regions,project,unit,elevationPieces=[],shee
    faces.sort((a,b)=>a.depth-b.depth);
    const heightUnits=(elevations[level+1]-elevations[level])*hillHeight(region.height);
    const clippedFace=clipExcluding(cutouts,contours[0],height*elevations[level]);
-   for(const {a,b,c,d,shade,worldA,worldB,phase} of faces){
-    ctx.beginPath();ctx.moveTo(a[0],a[1]-height*elevations[level]);
-    ctx.lineTo(b[0],b[1]-height*elevations[level]);
-    ctx.lineTo(c[0],c[1]-height*elevations[level+1]);
-    ctx.lineTo(d[0],d[1]-height*elevations[level+1]);ctx.closePath();
+   for(const {a,b,c,d,shade} of faces){
+    const z0=height*elevations[level],z1=height*elevations[level+1];
+    ctx.beginPath();ctx.moveTo(a[0],a[1]-z0);
+    ctx.lineTo(b[0],b[1]-z0);
+    ctx.lineTo(c[0],c[1]-z1);
+    ctx.lineTo(d[0],d[1]-z1);ctx.closePath();
     const light=Math.round((level?40:34)+shade*45);
     ctx.fillStyle=`hsl(73 17% ${light}%)`;ctx.fill();
     ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.8;ctx.stroke();
-    if(resolvedModules.length){
-     const placements=computeModulePlacements({a:worldA,b:worldB,phase,thickness:0,inward:[0,0],heightUnits},resolvedModules);
-     drawModulePlacements(ctx,project,unit,placements,resolvedModules);
+    if(materialImg){
+     ctx.save();ctx.clip();
+     drawTiledTexture(ctx,[a[0],a[1]-z0],[b[0],b[1]-z0],z1-z0,materialImg);
+     ctx.restore();
     }
    }
    if(clippedFace)ctx.restore();

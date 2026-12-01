@@ -7,6 +7,19 @@ export function outlineWallImage(outline,sheets){
  images.modules=(outline?.wallModules||[]).map(module=>({...module,sheetData:sheets.find(sheet=>sheet?.name===module.sheet)})).filter(module=>module.sheetData?.img);
  return images;
 }
+// Tile a single image continuously across the screen-space quad spanned by `a`→`b` (its
+// bottom edge) and `heightPx` (straight up from that edge) — a flat repeating texture, not a
+// row of separately placed objects. `a`/`b` are already-projected screen points.
+export function drawTiledTexture(cx,a,b,heightPx,img){
+ const span=Math.hypot(a[0]-b[0],a[1]-b[1]);
+ if(!span||!heightPx||!img)return;
+ cx.save();
+ cx.transform((b[0]-a[0])/span,(b[1]-a[1])/span,0,heightPx,a[0],a[1]-heightPx);
+ cx.beginPath();cx.rect(0,0,span,1);cx.clip();
+ cx.imageSmoothingEnabled=true;
+ for(let u=0;u<span;u++)cx.drawImage(img,u,0,1,1);
+ cx.restore();
+}
 // A single named wall material's image, for a wall run whose wallOverrides entry
 // names it — independent of the scene-wide wallMaterial(s)/wallModules above.
 export function wallMaterialImage(name,sheets){return sheets.find(sheet=>sheet?.name===name)?.img;}
