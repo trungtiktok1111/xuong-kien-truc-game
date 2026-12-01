@@ -6,7 +6,7 @@ import {drawAssemblyGuides} from './assemblyGuides.js';
 import {stonePavingSheets} from './stonePaving.js';
 import {applyOutlinePropEdits,arrangementLayer,canArrangeProp,propFootprint,propPlacement,propGroup,propGroupId,transformPropGroup,scaleProp} from './outlinePropPlacement.js';
 import {drawSurfaceTerrain,surfaceTerrainTile,tunnelSurfaceWalls} from './surfaceContours.js';
-import {rasterWater,drawOutlineWater,drawRaisedHills,hillCoversWall,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,drawElevationPiece} from './outlineWater.js';
+import {rasterWater,drawOutlineWater,drawRaisedHills,hillCoversWall,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,drawElevationPiece,waterZoneLoops} from './outlineWater.js';
 import {outlineHeight} from './outlineAnchors.js';
 import {surfaceLevelById} from './surfaceLibrary.js';
 import {planSurface,surfaceReachable,surfaceKinds,surfaceHash,surfaceProfiles} from './surfaceTerrain.js';
@@ -220,8 +220,8 @@ export function init2D(root,A){
     for(const e of M.ents){if(e.wallLine||(e.t==='deco'&&!vis[sceneEntityLayer(e)]))continue;for(const wall of gateWalls(e,AG))if(!hillCoversWall(wall,hillZones))items.push({k:wall.k,wall});items.push({k:e.tiledLayer===undefined?(e.placedProp?(AG?e.y+1:e.x+e.y+2):AG?(e.t==='deco'?(e.flat?-1e4+e.y:depthAng(e)):e.y+.5):(e.t==='deco'?(e.flat?-1e4+e.x+e.y:e.x+e.y+1):e.x+e.y+1)):tiledDepth(e,M.w,M.h,AG),e});}
     items.sort((a,b)=>a.k-b.k);isoHB=[];const COV=[],roofs=[];const cur=tool==='obj'||tool==='zone';
     for(const it of items){
-      if(it.hill){drawRaisedHills(cx,[it.hill],g2s,S*.44,M.cfg.outline?.elevationPieces||[],sheets);continue;}
-      if(it.elevated){drawElevationPiece(cx,it.elevated,g2s,S*.44,raisedHills);continue;}
+      if(it.hill){drawRaisedHills(cx,[it.hill],g2s,S*.44,M.cfg.outline?.elevationPieces||[],sheets,M.cfg.outline?.wallModules||[]);continue;}
+      if(it.elevated){drawElevationPiece(cx,it.elevated,g2s,S*.44,raisedHills,sheets,M.cfg.outline?.wallModules||[]);continue;}
       if(it.wall){stoneWall(cx,it.wall,g2s,S,w,h,it.geometry||geo,wallImage,sheets);continue;}
       if(it.g){const g=it.g,k2=sc*.95/B.CQ,wp=AG?g.c.width*2*S/B.CQ:g.c.width*k2,hp=AG?g.c.height*2*S*ANG_R/B.CQ:g.c.height*k2,p=g2s(g.xc,g.yb);cx.imageSmoothingEnabled=true;cx.drawImage(g.c,p[0]-wp/2,p[1]-hp,wp,hp);cx.imageSmoothingEnabled=false;continue;}
       const e=it.e,sel=e.id===selId;
@@ -349,7 +349,7 @@ export function init2D(root,A){
         cx.fillStyle=blocked?'rgba(255,40,40,.45)':'rgba(40,220,90,.14)';
         pathQ(x,y,1,1);cx.fill();
       }
-      drawRegionCollision(cx,M.cfg.outline?.waterZones?.map(zone=>zone.loops),g2s);
+      drawRegionCollision(cx,M.cfg.outline?.waterZones?.map(waterZoneLoops),g2s);
       drawHillCollision(cx,M.cfg.outline?.hillZones||M.cfg.outline?.hillRegions?.map(region=>region.loops),M.cfg.outline?.elevationPieces,g2s);
       cx.restore();cx.fillStyle='rgba(255,40,40,.5)';cx.strokeStyle='rgba(255,120,120,.9)';cx.lineWidth=1;
       for(const q of ruleCtx().objects){zPath(cx,q,g2s);cx.lineWidth=q.k==='line'?Math.max(1,q.th*CELL*view.z):1;cx.fill();cx.stroke();}
@@ -3788,7 +3788,7 @@ export function init2D(root,A){
     const same=!origin.some(Boolean)&&w===sample.w&&h===sample.h&&JSON.stringify(outline.loops)===JSON.stringify(sample.cfg.outline.loops);
     if(same&&!stamps.length){
       preset.cfg.outline={...outline,floorCollision:true};
-      const water=rasterWater(outline.waterZones?.map(zone=>zone.loops),w,h);
+      const water=rasterWater(outline.waterZones?.map(waterZoneLoops),w,h);
       const hills=rasterWater(outline.hillZones,w,h),walk=elevationWalkMask(outline.elevationPieces,w,h);
       for(let i=0;i<water.length;i++)if(water[i]||hills[i]&&!walk[i])preset.blk[i]=1;else if(hills[i]&&walk[i])preset.blk[i]=0;
       return preset;
@@ -3824,7 +3824,7 @@ export function init2D(root,A){
   }
   function paintOutline(m,outline,mask,fill,updateCollision,oldMask,stamps=[],source=null,palette=sheets){
     const {w,h}=m;
-    const water=rasterWater(outline.waterZones?.map(zone=>zone.loops),w,h);
+    const water=rasterWater(outline.waterZones?.map(waterZoneLoops),w,h);
     const hills=rasterWater(outline.hillZones,w,h),walk=elevationWalkMask(outline.elevationPieces,w,h);
     const groundCover=(x,y,i)=>mask[i]||x>0&&mask[i-1]||x+1<w&&mask[i+1]||y>0&&mask[i-w]||y+1<h&&mask[i+w];
     const phase=(v,x,y)=>{const sid=stonePhase(v,0,palette);return sid===null?v:phaseTile(sid,x,y);};
@@ -4031,7 +4031,7 @@ export function init2D(root,A){
     validateDimensions(w,h);validateMapOutline(outline,w,h);
     if(level?.sample)return buildBuiltinOutline(level,outline,w,h,target,stamps,origin);
     const mask=rasterOutline(outline.loops,w,h);
-    const water=rasterWater(outline.waterZones?.map(zone=>zone.loops),w,h);
+    const water=rasterWater(outline.waterZones?.map(waterZoneLoops),w,h);
     const hills=rasterWater(outline.hillZones,w,h),walk=elevationWalkMask(outline.elevationPieces,w,h);
     const index=p=>p&&p[0]>=0&&p[0]<w&&p[1]>=0&&p[1]<h?p[1]*w+p[0]:-1;
     const shift=p=>p&&[p[0]-origin[0],p[1]-origin[1]];

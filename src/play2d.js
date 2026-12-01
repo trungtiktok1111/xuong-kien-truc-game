@@ -1,6 +1,6 @@
 import {miniatureHouseHeadroom} from './miniatureHouse.js';
 import {drawSurfaceTerrain,surfaceTerrainTile,tunnelSurfaceWalls} from './surfaceContours.js';
-import {drawOutlineWater,drawRaisedHills,hillCoversWall,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,drawElevationPiece,elevationAt} from './outlineWater.js';
+import {drawOutlineWater,drawRaisedHills,hillCoversWall,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,drawElevationPiece,elevationAt,waterZoneLoops} from './outlineWater.js';
 import {campaignStart,mapLinkLanding} from './mapLinks2d.js';
 import {bridgeHeight,bridgeRails,drawSettlementBridge,pickBridge} from './settlementBridge.js';
 import {tiledDepth} from './tiledScene.js';
@@ -474,7 +474,7 @@ export function play2D(o){
       const scale=visual*(CF.outline?.surface?top*.75/Math.max(.05,extent):1);
       const x=ox+q.x*s;cx.translate(x,foot);cx.scale(scale,scale);cx.translate(-x,-foot);
     };
-    for(const n of ents){if(n.hill){drawRaisedHills(cx,[n.hill],(x,y)=>[pX(x,y),pY(x,y)],s*.44,elevatedPieces,sheets);continue;}if(n.elevated){drawElevationPiece(cx,n.elevated,(x,y)=>[pX(x,y),pY(x,y)],s*.44,raisedHills);continue;}if(n.wall){stoneWall(cx,n.wall,ISO?(x,y)=>[pX(x,y),pY(x,y)]:(x,y)=>[ox1+x*s,oy1+y*s],ISO?s*.75:s,w,h,n.geometry||geo,wallImage,sheets);continue;}if(n.dc){const d=n.dc,sh=d.tile&&sheets[d.tile.sid];
+    for(const n of ents){if(n.hill){drawRaisedHills(cx,[n.hill],(x,y)=>[pX(x,y),pY(x,y)],s*.44,elevatedPieces,sheets,CF.outline?.wallModules||[]);continue;}if(n.elevated){drawElevationPiece(cx,n.elevated,(x,y)=>[pX(x,y),pY(x,y)],s*.44,raisedHills,sheets,CF.outline?.wallModules||[]);continue;}if(n.wall){stoneWall(cx,n.wall,ISO?(x,y)=>[pX(x,y),pY(x,y)]:(x,y)=>[ox1+x*s,oy1+y*s],ISO?s*.75:s,w,h,n.geometry||geo,wallImage,sheets);continue;}if(n.dc){const d=n.dc,sh=d.tile&&sheets[d.tile.sid];
       if(d.placedProp){
         const project=ISO?(x,y)=>[pX(x,y),pY(x,y)]:(x,y)=>[ox1+x*s,oy1+y*s];
         drawPlacedProp(cx,d,sh,placedPropFrame(d,project,s,ANG?'angle':ISO?'iso':'top'));
@@ -512,7 +512,7 @@ export function play2D(o){
       const regionMask=collisionOverlayMask(CF.outline,W,H);
       cx.save();if(collision.floor)clipOutline(cx,collision.floor,Tq);
       cx.fillStyle='rgba(255,40,40,.5)';for(let i=0;i<W*H;i++)if(collision.tileBlocked(i)&&!regionMask[i]){const x=i%W,y=(i/W)|0;if(!fullCollisionTile(collision.floor,x,y))continue;cx.beginPath();for(const [a,b] of [[x,y],[x+1,y],[x+1,y+1],[x,y+1]]){const q=Tq(a,b);cx.lineTo(q[0],q[1]);}cx.closePath();cx.fill();}
-      drawRegionCollision(cx,CF.outline?.waterZones?.map(zone=>zone.loops),Tq);
+      drawRegionCollision(cx,CF.outline?.waterZones?.map(waterZoneLoops),Tq);
       drawHillCollision(cx,CF.outline?.hillZones||CF.outline?.hillRegions?.map(region=>region.loops),CF.outline?.elevationPieces,Tq);
       cx.restore();cx.fillStyle='rgba(255,40,40,.30)';cx.strokeStyle='#ff8a8a';cx.lineWidth=1.5;for(const q of ZS){if(q.k==='line'){cx.save();cx.strokeStyle='rgba(255,40,40,.5)';cx.lineWidth=(q.th||.6)*s;cx.lineJoin='round';zPath(cx,q,Tq);cx.stroke();cx.restore();}else{zPath(cx,q,Tq);cx.fill();cx.stroke();}}
       for(const q of placementZones){

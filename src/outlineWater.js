@@ -2,6 +2,11 @@ import {rasterOutline} from './mapCollision.js';
 import {computeModulePlacements,drawModulePlacements} from './outline2d.js';
 import {computeTilePlacements,drawTilePlacements} from './outlineTile.js';
 
+// A map saved before water pieces could carry a material stores `waterZones` as bare
+// loop arrays (Array<loops>); newer saves use Array<{loops,material}>. Accept either, so an
+// older project's water keeps blocking movement and rendering instead of crashing.
+export function waterZoneLoops(zone){return Array.isArray(zone)?zone:zone?.loops;}
+
 export function waterZonesFromPieces(pieces){
  return pieces.filter(piece=>piece.operation==='water').map(piece=>({loops:piece.loops,material:piece.material}));
 }
@@ -12,7 +17,18 @@ export function hillZonesFromPieces(pieces){
 
 export const hillHeight=value=>Math.max(1,Math.min(48,Number(value)||4));
 export function hillRegionsFromPieces(pieces){
- return pieces.filter(piece=>piece.operation==='hill').map(piece=>({loops:piece.loops,height:hillHeight(piece.height),material:piece.material,modules:piece.modules}));
+ return pieces.filter(piece=>piece.operation==='hill').map(piece=>({loops:piece.loops,height:hillHeight(piece.height),material:piece.material}));
+}
+
+// A chosen material is stored as a name only (never as a resolved sprite — a copy of a
+// map.cfg.outline.wallModules entry never carries sheetData, the same way a wall's own
+// wallMaterial/wallModules never do until outlineWallImage() resolves them against the
+// live `sheets` at draw time). Mirror that here instead of storing resolved modules on pieces.
+function resolveMaterialModules(material,wallModules,sheets){
+ if(!material)return [];
+ return (wallModules||[]).filter(module=>module.sheet===material)
+  .map(module=>({...module,sheetData:(sheets||[]).find(sheet=>sheet?.name===module.sheet)}))
+  .filter(module=>module.sheetData?.img);
 }
 
 export function elevationWalkMask(pieces,w,h){
@@ -27,7 +43,8 @@ export function elevationAt(pieces,x,y,hillRegions=[]){
    const [[ax,ay],[bx,by]]=piece.route,dx=bx-ax,dy=by-ay;
    const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
    const target=hillRegions.find(region=>pointInRegions(piece.route[1],[region.loops]));
-   if(target)height=Math.max(height,hillHeightAtPoint(target,[ax+dx*t,ay+dy*t]));
+   const targetEndHeight=target?hillHeightAtPoint(target,piece.route[1]):0;
+   if(target&&targetEndHeight>0)height=Math.max(height,hillHeightAtPoint(target,[ax+dx*t,ay+dy*t])/targetEndHeight*piece.elevation);
    else height=Math.max(height,t*piece.elevation);
   }else height=Math.max(height,piece.elevation);
  }
@@ -54,7 +71,10 @@ export function hillHeightAtPoint(region,point){
   const denom=ex*dirY-ey*dirX;
   if(Math.abs(denom)<1e-12)continue;
   const s=(ex*ry-ey*rx)/denom,u=(dirX*ry-dirY*rx)/denom;
-  if(s>1e-9&&u>=-1e-9&&u<=1+1e-9&&s<B)B=s;
+  // Only a crossing beyond the point itself (s>=P) is the boundary this point is measured
+  // against — a nearer crossing (s<P) exists only for concave loops, where the ray re-enters
+  // after clipping a notch, and would otherwise understate how far out the point really is.
+  if(s>=P-1e-9&&u>=-1e-9&&u<=1+1e-9&&s<B)B=s;
  }
  if(!Number.isFinite(B)||B<=0)return H;
  const ratio=Math.max(0,Math.min(1,P/B));
@@ -104,7 +124,7 @@ export function autoHillRoute(regions,point,width=3,bounds=null){
  return {start,end:[...point],height:hillHeight(region.height),region};
 }
 
-export function drawElevationPiece(ctx,piece,project,unit,hillRegions=[]){
+export function drawElevationPiece(ctx,piece,project,unit,hillRegions=[],sheets=[],wallModules=[]){
  if(!piece?.loops?.length||!unit)return;
  const h=Math.max(0,Math.min(48,+piece.elevation||0))*unit;
  ctx.save();
@@ -113,7 +133,15 @@ export function drawElevationPiece(ctx,piece,project,unit,hillRegions=[]){
   const width=Math.max(1,Math.min(32,+piece.width||3));
   const nx=-dy/len*width/2,ny=dx/len*width/2,count=piece.operation==='stair'?Math.max(8,Math.ceil(len*2)):Math.max(16,Math.ceil(len*3));
   const target=hillRegions.find(region=>pointInRegions(b,[region.loops]));
-  const rawHeightAt=v=>target?hillHeightAtPoint(target,[a[0]+dx*v,a[1]+dy*v]):v*(piece.elevation||0);
+  // Follow the hill's real slope SHAPE, but still always reach exactly the piece's own
+  // configured elevation at its own endpoint — a stair deliberately set to stop partway up
+  // a taller hill must stop there, not get pulled up to the hill's full height.
+  const targetEndHeight=target?hillHeightAtPoint(target,b):0;
+  const rawHeightAt=v=>{
+   if(!target)return v*(piece.elevation||0);
+   if(!(targetEndHeight>0))return 0;
+   return hillHeightAtPoint(target,[a[0]+dx*v,a[1]+dy*v])/targetEndHeight*(piece.elevation||0);
+  };
   const zAt=v=>{
    const raw=rawHeightAt(v);
    if(piece.operation!=='stair'||!(piece.elevation>0))return raw*unit;
@@ -127,9 +155,10 @@ export function drawElevationPiece(ctx,piece,project,unit,hillRegions=[]){
    ctx.fillStyle=piece.operation==='stair'?(i%2?'#c9b69a':'#e4d1ae'):(i%3?'#a59a72':'#b8a882');ctx.fill();
    ctx.strokeStyle=piece.operation==='stair'?'#695d4a':'#777057';ctx.lineWidth=piece.operation==='stair'?1:.35;ctx.stroke();
   }
-  if(piece.modules?.length){
-   const placements=computeModulePlacements({a,b,phase:0,thickness:width,inward:[0,0],heightUnits:piece.elevation||0},piece.modules);
-   drawModulePlacements(ctx,project,unit,placements,piece.modules);
+  const resolvedModules=resolveMaterialModules(piece.material,wallModules,sheets);
+  if(resolvedModules.length){
+   const placements=computeModulePlacements({a,b,phase:0,thickness:width,inward:[0,0],heightUnits:piece.elevation||0},resolvedModules);
+   drawModulePlacements(ctx,project,unit,placements,resolvedModules);
   }
  }else{
   ctx.beginPath();for(const loop of piece.loops){if(!loop.length)continue;const first=project(...loop[0]);ctx.moveTo(first[0],first[1]-h);
@@ -150,7 +179,7 @@ export function rasterWater(zones,w,h){
 
 // The tile mask is for pathfinding; the debug overlay must use the authored contours.
 export function collisionOverlayMask(outline,w,h){
- const water=rasterWater(outline?.waterZones?.map(zone=>zone.loops),w,h);
+ const water=rasterWater(outline?.waterZones?.map(waterZoneLoops),w,h);
  const hills=rasterWater(outline?.hillZones||outline?.hillRegions?.map(region=>region.loops),w,h);
  return water.map((value,i)=>value||hills[i]?1:0);
 }
@@ -192,7 +221,8 @@ export function drawOutlineWater(ctx,zones,project,unit,sheets=[]){
  if(!zones?.length)return;
  ctx.save();
  for(const zone of zones){
-  const loops=zone.loops;
+  const loops=waterZoneLoops(zone);
+  if(!loops)continue;
   ctx.beginPath();
   for(const loop of loops){
    if(!loop.length)continue;
@@ -278,33 +308,39 @@ export function hillContours(loops,height=4){
  }));
 }
 
-export function drawRaisedHills(ctx,regions,project,unit,elevationPieces=[],sheets=[]){
+export function drawRaisedHills(ctx,regions,project,unit,elevationPieces=[],sheets=[],wallModules=[]){
  if(!regions?.length||!unit)return;
  ctx.save();
+ // Clip out a cutout piece's footprint at a given screen-space z-offset, matching whichever
+ // level's quads are about to be drawn (the footprint itself has no height, but the pixels it
+ // must exclude move up the screen exactly as far as that level's own quads do).
+ const clipExcluding=(cutouts,contourLoops,zOffset)=>{
+  if(!cutouts.length)return false;
+  ctx.save();
+  ctx.beginPath();
+  for(const loop of contourLoops){
+   if(!loop.length)continue;
+   const first=project(...loop[0]);ctx.moveTo(first[0],first[1]-zOffset);
+   for(const point of loop.slice(1)){const p=project(...point);ctx.lineTo(p[0],p[1]-zOffset);}
+   ctx.closePath();
+  }
+  for(const piece of cutouts)for(const loop of piece.loops){
+   if(!loop.length)continue;
+   const first=project(...loop[0]);ctx.moveTo(first[0],first[1]-zOffset);
+   for(const point of loop.slice(1)){const p=project(...point);ctx.lineTo(p[0],p[1]-zOffset);}
+   ctx.closePath();
+  }
+  ctx.clip('evenodd');
+  return true;
+ };
  for(const region of regions){
   const contours=hillContours(region.loops.map(roundedHillLoop),region.height),height=hillHeight(region.height)*unit;
   const elevations=[0,.48,1];
   const cutouts=piecesOnRegion(region,elevationPieces);
-  const flatTile=!region.modules?.length&&region.material?sheets.find(sheet=>sheet?.name===region.material&&sheet.img):null;
+  const resolvedModules=resolveMaterialModules(region.material,wallModules,sheets);
+  const flatTile=!resolvedModules.length&&region.material?sheets.find(sheet=>sheet?.name===region.material&&sheet.img):null;
   ctx.save();
-  if(cutouts.length){
-   // Exclude each stair/trail's own footprint from the hill's slope fill (even-odd), so the
-   // hill never draws over pixels the stair itself is responsible for.
-   ctx.beginPath();
-   for(const loop of contours[0]){
-    if(!loop.length)continue;
-    ctx.moveTo(...project(...loop[0]));
-    for(const point of loop.slice(1))ctx.lineTo(...project(...point));
-    ctx.closePath();
-   }
-   for(const piece of cutouts)for(const loop of piece.loops){
-    if(!loop.length)continue;
-    ctx.moveTo(...project(...loop[0]));
-    for(const point of loop.slice(1))ctx.lineTo(...project(...point));
-    ctx.closePath();
-   }
-   ctx.clip('evenodd');
-  }
+  const clipped0=clipExcluding(cutouts,contours[0],0);
   // An opaque footprint keeps water and the background from showing between slope facets.
   ctx.beginPath();
   for(const loop of contours[0]){
@@ -315,6 +351,7 @@ export function drawRaisedHills(ctx,regions,project,unit,elevationPieces=[],shee
   }
   ctx.fillStyle='#4d563c';ctx.fill('evenodd');
   if(flatTile){ctx.save();ctx.clip('evenodd');drawTilePlacements(ctx,project,unit,computeTilePlacements(contours[0]),flatTile);ctx.restore();}
+  if(clipped0)ctx.restore();
   for(let level=0;level<2;level++){
    const faces=[];
    for(let ring=0;ring<contours[level].length;ring++){
@@ -331,6 +368,7 @@ export function drawRaisedHills(ctx,regions,project,unit,elevationPieces=[],shee
    }
    faces.sort((a,b)=>a.depth-b.depth);
    const heightUnits=(elevations[level+1]-elevations[level])*hillHeight(region.height);
+   const clippedFace=clipExcluding(cutouts,contours[0],height*elevations[level]);
    for(const {a,b,c,d,shade,worldA,worldB,phase} of faces){
     ctx.beginPath();ctx.moveTo(a[0],a[1]-height*elevations[level]);
     ctx.lineTo(b[0],b[1]-height*elevations[level]);
@@ -339,12 +377,14 @@ export function drawRaisedHills(ctx,regions,project,unit,elevationPieces=[],shee
     const light=Math.round((level?40:34)+shade*45);
     ctx.fillStyle=`hsl(73 17% ${light}%)`;ctx.fill();
     ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.8;ctx.stroke();
-    if(region.modules?.length){
-     const placements=computeModulePlacements({a:worldA,b:worldB,phase,thickness:0,inward:[0,0],heightUnits},region.modules);
-     drawModulePlacements(ctx,project,unit,placements,region.modules);
+    if(resolvedModules.length){
+     const placements=computeModulePlacements({a:worldA,b:worldB,phase,thickness:0,inward:[0,0],heightUnits},resolvedModules);
+     drawModulePlacements(ctx,project,unit,placements,resolvedModules);
     }
    }
+   if(clippedFace)ctx.restore();
    const upperLevel=level+1;
+   const clippedUpper=clipExcluding(cutouts,contours[0],height*elevations[upperLevel]);
    ctx.beginPath();
    for(const loop of contours[upperLevel]){
     if(!loop.length)continue;
@@ -361,6 +401,7 @@ export function drawRaisedHills(ctx,regions,project,unit,elevationPieces=[],shee
     drawTilePlacements(ctx,(x,y)=>{const p=project(x,y);return [p[0],p[1]-height*elevations[upperLevel]];},unit,computeTilePlacements(contours[upperLevel]),flatTile);
     ctx.restore();
    }
+   if(clippedUpper)ctx.restore();
   }
   ctx.restore();
  }

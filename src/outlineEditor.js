@@ -202,8 +202,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   const item=pieces.find(piece=>piece.id===pickedPiece);
   if(!item||!['stair','trail'].includes(item.operation))return;
   record();
-  const module=(map.cfg.outline?.wallModules||[]).find(entry=>entry.sheet===value);
-  pieces=pieces.map(piece=>piece.id===item.id?{...piece,material:value||undefined,modules:value&&module?[module]:undefined}:piece);
+  pieces=pieces.map(piece=>piece.id===item.id?{...piece,material:value||undefined}:piece);
   draw();
  };
  function refreshStairMaterialOptions(){
@@ -243,8 +242,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   const value=hillMaterialSelect.value;
   if(!pickedPiece||!pieces.some(piece=>piece.id===pickedPiece&&piece.operation==='hill'))return;
   record();
-  const module=(map.cfg.outline?.wallModules||[]).find(item=>item.sheet===value);
-  pieces=pieces.map(piece=>piece.id===pickedPiece?{...piece,material:value||undefined,modules:value&&module?[module]:undefined}:piece);
+  pieces=pieces.map(piece=>piece.id===pickedPiece?{...piece,material:value||undefined}:piece);
   draw();
  };
  const hillHeightPanel=el('div',{class:'outline-hill-height-panel',style:'position:absolute;z-index:8;display:none;padding:8px 10px;border:1px solid #c5c7a5;border-radius:8px;background:#1a2931;color:#f5ead0;box-shadow:0 5px 18px #000a;white-space:nowrap;pointer-events:auto'},
@@ -629,7 +627,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
      ...(choice==='hill'?{height:hillHeight(hillHeightInput.value)}:{}),
      ...(['add','stack','stair','trail'].includes(choice)?{elevation:+elevationInput.value||0}:{}),
      ...(route?{route:copy(route),width:Math.max(1,Math.min(32,+width.value||3)),height:+elevationInput.value||0,
-       ...(targetHill?.material?{material:targetHill.material,modules:targetHill.modules}:{})}:{})};
+       ...(targetHill?.material?{material:targetHill.material}:{})}:{})};
     pieces=[...pieces,item];pickedPiece=item.id;
    }
    loops=next;if(!terrain&&stamp.length)stamps=[...stamps,stamp];
