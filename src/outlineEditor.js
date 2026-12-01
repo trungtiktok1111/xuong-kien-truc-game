@@ -1109,7 +1109,9 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  }
  const joinMode=el('input',{type:'checkbox'});
  function chooseLevel(level){
-  if((!joinMode.checked&&!['water','hill'].includes(operation.value))||!loops.length){loadLevel(level);return;}
+  // Selecting a preset never places it on the canvas. The explicit checkbox
+  // governs placement for every operation, including water and mountains.
+  if(!joinMode.checked||!loops.length){loadLevel(level);return;}
   if(level.w>W||level.h>H){toast('Mẫu lớn hơn lưới. Hãy tăng kích thước lưới trước khi đặt.');return;}
   select('select');placement={name:level.name,loops:copy(level.loops),origin:[level.w/2,level.h/2],sheets:[],cells:new Map()};
   angle.value=0;refreshPreview();
