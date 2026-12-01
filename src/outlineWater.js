@@ -1,4 +1,5 @@
 import {rasterOutline} from './mapCollision.js';
+import polygonClipping from 'polygon-clipping';
 
 export function waterZonesFromPieces(pieces){
  return pieces.filter(piece=>piece.operation==='water').map(piece=>piece.loops);
@@ -92,14 +93,22 @@ export function drawElevationPiece(ctx,piece,project,unit){
  if(piece.route&&['stair','trail','bridge'].includes(piece.operation)){
   const [a,b]=piece.route,dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
   const width=Math.max(1,Math.min(32,+piece.width||3));
-  const nx=-dy/len*width/2,ny=dx/len*width/2,count=piece.operation==='stair'?Math.max(8,Math.ceil(len*2)):Math.max(16,Math.ceil(len*3));
+  const nx=-dy/len*width/2,ny=dx/len*width/2,count=piece.operation==='stair'?Math.max(8,Math.ceil(Math.max(len*2,(piece.endElevation||piece.elevation||0)-(piece.startElevation||0)))):Math.max(16,Math.ceil(len*3));
+  const corner=(v,side,z)=>{const p=project(a[0]+dx*v+nx*side,a[1]+dy*v+ny*side);return [p[0],p[1]-z];};
+  const face=(points,color,edge)=>{ctx.beginPath();ctx.moveTo(...points[0]);for(const point of points.slice(1))ctx.lineTo(...point);ctx.closePath();ctx.fillStyle=color;ctx.fill();if(edge){ctx.strokeStyle=edge;ctx.lineWidth=.8;ctx.stroke();}};
   for(let i=0;i<count;i++){
    const t=i/count,u=(i+1)/count,from=(piece.startElevation||0)*unit,to=(piece.endElevation??piece.elevation??0)*unit,z0=from+(to-from)*t,z1=from+(to-from)*u;
-   const corner=(v,side,z)=>{const p=project(a[0]+dx*v+nx*side,a[1]+dy*v+ny*side);return [p[0],p[1]-z];};
-   const quad=[corner(t,-1,z0),corner(t,1,z0),corner(u,1,z1),corner(u,-1,z1)];
-   ctx.beginPath();ctx.moveTo(...quad[0]);for(const p of quad.slice(1))ctx.lineTo(...p);ctx.closePath();
-   ctx.fillStyle=piece.operation==='bridge'?(i%2?'#98734b':'#b18a59'):piece.operation==='stair'?(i%2?'#697256':'#849071'):(i%3?'#a59a72':'#b8a882');ctx.fill();
-   ctx.strokeStyle=piece.operation==='bridge'?'#513d2d':piece.operation==='stair'?'#414c39':'#777057';ctx.lineWidth=piece.operation==='stair'||piece.operation==='bridge'?1:.35;ctx.stroke();
+   if(piece.operation==='stair'){
+    // Carved treads are level. The vertical riser belongs to the hillside,
+    // while both exposed edges are the same rock as its cut slope.
+    face([corner(t,-1,z0),corner(t,1,z0),corner(t,1,z1),corner(t,-1,z1)],'#3d4937');
+    face([corner(t,-1,z0),corner(u,-1,z0),corner(u,-1,z1),corner(t,-1,z1)],'#566149');
+    face([corner(t,1,z0),corner(u,1,z0),corner(u,1,z1),corner(t,1,z1)],'#4b5740');
+    face([corner(t,-1,z1),corner(t,1,z1),corner(u,1,z1),corner(u,-1,z1)],i%3?'#7e896a':'#899477','#384535');
+   }else{
+    const quad=[corner(t,-1,z0),corner(t,1,z0),corner(u,1,z1),corner(u,-1,z1)];
+    face(quad,piece.operation==='bridge'?(i%2?'#98734b':'#b18a59'):(i%3?'#757858':'#8b8964'),piece.operation==='bridge'?'#513d2d':'#49513c');
+   }
   }
  }else{
   ctx.beginPath();for(const loop of piece.loops){if(!loop.length)continue;const first=project(...loop[0]);ctx.moveTo(first[0],first[1]-h);
@@ -241,20 +250,35 @@ export function hillContours(loops,height=4){
  }));
 }
 
+export function hillCutPolygon(route,width,height,project,depth=Math.min(height*.16,12)){
+ const [a,b]=route,dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy)||1;
+ const nx=-dy/length*width*.56,ny=dx/length*width*.56;
+ const points=[];
+ for(const [p,base] of [[a,0],[b,height]])for(const side of [-1,1])for(const z of [base-depth,base+depth]){
+  const q=project(p[0]+nx*side,p[1]+ny*side);points.push([q[0],q[1]-z]);
+ }
+ points.sort((p,q)=>p[0]-q[0]||p[1]-q[1]);
+ const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+ const lower=[],upper=[];
+ for(const p of points){while(lower.length>1&&cross(lower.at(-2),lower.at(-1),p)<=0)lower.pop();lower.push(p);}
+ for(const p of [...points].reverse()){while(upper.length>1&&cross(upper.at(-2),upper.at(-1),p)<=0)upper.pop();upper.push(p);}
+ return [...lower.slice(0,-1),...upper.slice(0,-1)];
+}
+
 export function drawRaisedHills(ctx,regions,project,unit,paths=[]){
  if(!regions?.length||!unit)return;
  ctx.save();
  for(const region of regions){
   const contours=hillContours(region.loops.map(roundedHillLoop),region.height),height=hillHeight(region.height)*unit;
   ctx.save();
-  const cuts=paths.filter(p=>p.operation==='stair'&&p.route&&(p.hillId===region.id||!p.hillId&&pointInRegions(p.route[1],[region.loops])));
+  const cuts=paths.filter(p=>['stair','trail'].includes(p.operation)&&p.route&&(p.hillId===region.id||!p.hillId&&pointInRegions(p.route[1],[region.loops])));
+  let excavated=null;
   if(cuts.length&&ctx.canvas&&ctx.rect&&ctx.clip){
    ctx.beginPath();ctx.rect(-100000,-100000,200000,200000);
-   for(const cut of cuts){
-    const [a,b]=cut.route,dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy)||1,half=(+cut.width||3)*.56,nx=-dy/length*half,ny=dx/length*half;
-    const corners=[[a[0]+nx,a[1]+ny,0],[a[0]-nx,a[1]-ny,0],[b[0]-nx,b[1]-ny,height],[b[0]+nx,b[1]+ny,height]];
-    const projected=corners.map(([x,y,z])=>{const p=project(x,y);return [p[0],p[1]-z];});
-    ctx.moveTo(...projected[0]);for(const p of projected.slice(1))ctx.lineTo(...p);ctx.closePath();
+   const polygons=cuts.map(cut=>[hillCutPolygon(cut.route,+cut.width||3,height,project,unit*2)]);
+   excavated=polygonClipping.union(...polygons);
+   for(const polygon of excavated)for(const ring of polygon){
+    ctx.moveTo(...ring[0]);for(const p of ring.slice(1))ctx.lineTo(...p);ctx.closePath();
    }
    ctx.clip('evenodd');
   }
@@ -303,6 +327,13 @@ export function drawRaisedHills(ctx,regions,project,unit,paths=[]){
    ctx.strokeStyle=upperLevel===1?'#aab091':'#c5c7a5';ctx.lineWidth=1.2;ctx.stroke();
   }
   ctx.restore();
+  if(excavated){
+   ctx.beginPath();
+   for(const polygon of excavated)for(const ring of polygon){
+    ctx.moveTo(...ring[0]);for(const p of ring.slice(1))ctx.lineTo(...p);ctx.closePath();
+   }
+   ctx.fillStyle='#49543f';ctx.fill('evenodd');
+  }
  }
  ctx.restore();
 }
