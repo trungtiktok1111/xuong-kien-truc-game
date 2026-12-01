@@ -10,7 +10,7 @@ test('mặt nước giữ hình học riêng, không biến sàn thành lỗ',()
  const pieces=[{operation:'add',loops:[rect(0,0,8,8)]},
   {operation:'water',loops:[rect(2,2,6,6)]}];
  const zones=waterZonesFromPieces(pieces);
- const water=rasterWater(zones,8,8,floor);
+ const water=rasterWater(zones.map(zone=>zone.loops),8,8,floor);
  assert.equal(zones.length,1);
  assert.equal(floor[3*8+3],1);
  assert.equal(water[3*8+3],1);
@@ -81,7 +81,7 @@ test('chân núi phủ kín mặt nước và các tầng dùng đường biên 
 
 test('lớp va chạm dùng đường bao vùng nước và núi thay cho răng cưa ô lưới',()=>{
  const water=rect(0,0,2,2),hill=rect(3,0,5,2);
- const mask=collisionOverlayMask({waterZones:[[water]],hillRegions:[{loops:[hill],height:8}]},6,3);
+ const mask=collisionOverlayMask({waterZones:[{loops:[water]}],hillRegions:[{loops:[hill],height:8}]},6,3);
  assert.equal(mask[0],1);
  assert.equal(mask[3],1);
  assert.equal(mask[2],0);

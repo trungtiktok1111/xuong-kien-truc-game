@@ -3,7 +3,7 @@ import {computeModulePlacements,drawModulePlacements} from './outline2d.js';
 import {computeTilePlacements,drawTilePlacements} from './outlineTile.js';
 
 export function waterZonesFromPieces(pieces){
- return pieces.filter(piece=>piece.operation==='water').map(piece=>piece.loops);
+ return pieces.filter(piece=>piece.operation==='water').map(piece=>({loops:piece.loops,material:piece.material}));
 }
 
 export function hillZonesFromPieces(pieces){
@@ -150,7 +150,7 @@ export function rasterWater(zones,w,h){
 
 // The tile mask is for pathfinding; the debug overlay must use the authored contours.
 export function collisionOverlayMask(outline,w,h){
- const water=rasterWater(outline?.waterZones,w,h);
+ const water=rasterWater(outline?.waterZones?.map(zone=>zone.loops),w,h);
  const hills=rasterWater(outline?.hillZones||outline?.hillRegions?.map(region=>region.loops),w,h);
  return water.map((value,i)=>value||hills[i]?1:0);
 }
@@ -188,10 +188,11 @@ export function fullCollisionTile(floor,x,y){
  return [[.01,.01],[.99,.01],[.99,.99],[.01,.99]].every(([dx,dy])=>floor.fits(x+dx,y+dy,0));
 }
 
-export function drawOutlineWater(ctx,zones,project){
+export function drawOutlineWater(ctx,zones,project,unit,sheets=[]){
  if(!zones?.length)return;
  ctx.save();
- for(const loops of zones){
+ for(const zone of zones){
+  const loops=zone.loops;
   ctx.beginPath();
   for(const loop of loops){
    if(!loop.length)continue;
@@ -201,6 +202,12 @@ export function drawOutlineWater(ctx,zones,project){
   }
   ctx.fillStyle='#287b9c';ctx.fill('evenodd');
   ctx.strokeStyle='#9bc8c0';ctx.lineWidth=1.5;ctx.stroke();
+  const tile=zone.material&&unit?sheets.find(sheet=>sheet?.name===zone.material&&sheet.img):null;
+  if(tile){
+   ctx.save();ctx.clip('evenodd');
+   drawTilePlacements(ctx,project,unit,computeTilePlacements(loops),tile);
+   ctx.restore();
+  }
  }
  ctx.restore();
 }

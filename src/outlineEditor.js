@@ -214,6 +214,23 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   stairMaterialSelect.replaceChildren(el('option',{value:''},'Mặc định'),...names.map(name=>el('option',{value:name},name)));
   stairMaterialSelect.disabled=!names.length;
  }
+ const waterMaterialSelect=el('select',{'aria-label':'Vật liệu xây cho mặt nước'});
+ waterMaterialSelect.onchange=()=>{
+  const value=waterMaterialSelect.value;
+  const item=pieces.find(piece=>piece.id===pickedPiece);
+  if(!item||item.operation!=='water')return;
+  record();
+  pieces=pieces.map(piece=>piece.id===item.id?{...piece,material:value||undefined}:piece);
+  draw();
+ };
+ function refreshWaterMaterialOptions(){
+  const names=[...new Set([
+   ...(map.cfg.outline?.wallMaterials||(map.cfg.outline?.wallMaterial?[map.cfg.outline.wallMaterial]:[])),
+   ...(map.cfg.outline?.wallModules||[]).map(module=>module.sheet).filter(Boolean)
+  ])];
+  waterMaterialSelect.replaceChildren(el('option',{value:''},'Mặc định'),...names.map(name=>el('option',{value:name},name)));
+  waterMaterialSelect.disabled=!names.length;
+ }
  operation.onchange=()=>{
   if(operation.value==='stack'&&!+elevationInput.value)elevationInput.value=hillHeight(pieces.find(piece=>piece.operation==='hill')?.height||4);
   if(placement?.autoHill&&!['stair','trail'].includes(operation.value))select('select');else draw();
@@ -353,6 +370,8 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   }
   const stairPiece=pieces.find(piece=>piece.id===pickedPiece&&['stair','trail'].includes(piece.operation));
   if(stairPiece){refreshStairMaterialOptions();stairMaterialSelect.value=stairPiece.material||'';}
+  const waterPiece=pieces.find(piece=>piece.id===pickedPiece&&piece.operation==='water');
+  if(waterPiece){refreshWaterMaterialOptions();waterMaterialSelect.value=waterPiece.material||'';}
   if(hillPiece&&canvas.clientWidth){
    const points=hillPiece.loops.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
    const left=xp((Math.min(...xs)+Math.max(...xs))/2)*canvas.clientWidth/canvas.width;
@@ -765,6 +784,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    if(item.operation==='hill')hillHeightRange.value=hillHeightInput.value=hillHeight(item.height);
    if(item.elevation!=null)elevationInput.value=item.elevation;
    if(['stair','trail'].includes(item.operation)){refreshStairMaterialOptions();stairMaterialSelect.value=item.material||'';}
+   if(item.operation==='water'){refreshWaterMaterialOptions();waterMaterialSelect.value=item.material||'';}
    pickedPiece=item.id;picked=-1;draw();
    if(pointerId!=null){
     drag={piece:item,start:p,snapshot:draft()};
@@ -1109,7 +1129,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    B('Xoay hình đã chọn',()=>transformPicked(1,(Number(userAngle.value)||0)*Math.PI/180)),
    B('Xoay cả bản đồ',()=>rotateAll(Number(userAngle.value)||0))));
  undoButton=B('Hoàn tác',()=>travel(undo,redo));redoButton=B('Làm lại',()=>travel(redo,undo));
- const setup=el('div',{class:'row outline-setup'},el('label',{},'Cách đặt ',operation),el('label',{},'Tầng / cao độ ',elevationInput,' ô'),el('label',{},'Vật liệu thang/đường mòn ',stairMaterialSelect),el('label',{},snap,' Bám 1 ô'),
+ const setup=el('div',{class:'row outline-setup'},el('label',{},'Cách đặt ',operation),el('label',{},'Tầng / cao độ ',elevationInput,' ô'),el('label',{},'Vật liệu thang/đường mòn ',stairMaterialSelect),el('label',{},'Vật liệu mặt nước ',waterMaterialSelect),el('label',{},snap,' Bám 1 ô'),
   undoButton,redoButton,B('Khôi phục lúc mở',()=>{
    record();loops=map.cfg.outline?.surface?[]:copy(original);baseLoops=copy(savedPieces?.base||original);pieces=copy(savedPieces?.items||[]);pickedPiece=null;surface=null;stamps=[];gates=structuredClone(map.cfg.outline?.gates||[]);removedWalls=structuredClone(map.cfg.outline?.removedWalls||[]);wallOverrides=structuredClone(map.cfg.outline?.wallOverrides||{});W=map.w;H=map.h;origin=[0,0];levelDraft=null;
    front.value=map.cfg.outline?.front??DEFAULT_OUTLINE_WALL_HEIGHT;rear.value=map.cfg.outline?.rear??DEFAULT_OUTLINE_WALL_HEIGHT;thickness.value=map.cfg.outline?.thickness??WALL_THICKNESS;collision.checked=map.cfg.outline?.floorCollision!==false;
