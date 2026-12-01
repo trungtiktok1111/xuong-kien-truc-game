@@ -13,6 +13,47 @@ export function hillRegionsFromPieces(pieces){
  return pieces.filter(piece=>piece.operation==='hill').map(piece=>({loops:piece.loops,height:hillHeight(piece.height)}));
 }
 
+export function elevationWalkMask(pieces,w,h){
+ return rasterWater((pieces||[]).filter(piece=>piece.elevation>0||['stair','trail'].includes(piece.operation)).map(piece=>piece.loops),w,h);
+}
+
+export function elevationAt(pieces,x,y){
+ let height=0;
+ for(const piece of pieces||[]){
+  if(!piece.elevation||!pointInRegions([x,y],[piece.loops]))continue;
+  if(piece.route){
+   const [[ax,ay],[bx,by]]=piece.route,dx=bx-ax,dy=by-ay;
+   const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
+   height=Math.max(height,t*piece.elevation);
+  }else height=Math.max(height,piece.elevation);
+ }
+ return height;
+}
+
+export function drawElevationPiece(ctx,piece,project,unit){
+ if(!piece?.loops?.length||!unit)return;
+ const h=Math.max(0,Math.min(48,+piece.elevation||0))*unit;
+ ctx.save();
+ if(piece.route&&['stair','trail'].includes(piece.operation)){
+  const [a,b]=piece.route,dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
+  const width=Math.max(1,Math.min(32,+piece.width||3));
+  const nx=-dy/len*width/2,ny=dx/len*width/2,count=piece.operation==='stair'?Math.max(8,Math.ceil(len*2)):Math.max(16,Math.ceil(len*3));
+  for(let i=0;i<count;i++){
+   const t=i/count,u=(i+1)/count,z0=(piece.operation==='stair'?Math.floor(t*count)/count:t)*h,z1=(piece.operation==='stair'?Math.floor(u*count)/count:u)*h;
+   const corner=(v,side,z)=>{const p=project(a[0]+dx*v+nx*side,a[1]+dy*v+ny*side);return [p[0],p[1]-z];};
+   const quad=[corner(t,-1,z0),corner(t,1,z0),corner(u,1,z1),corner(u,-1,z1)];
+   ctx.beginPath();ctx.moveTo(...quad[0]);for(const p of quad.slice(1))ctx.lineTo(...p);ctx.closePath();
+   ctx.fillStyle=piece.operation==='stair'?(i%2?'#c9b69a':'#e4d1ae'):(i%3?'#a59a72':'#b8a882');ctx.fill();
+   ctx.strokeStyle=piece.operation==='stair'?'#695d4a':'#777057';ctx.lineWidth=piece.operation==='stair'?1:.35;ctx.stroke();
+  }
+ }else{
+  ctx.beginPath();for(const loop of piece.loops){if(!loop.length)continue;const first=project(...loop[0]);ctx.moveTo(first[0],first[1]-h);
+   for(const point of loop.slice(1)){const p=project(...point);ctx.lineTo(p[0],p[1]-h);}ctx.closePath();}
+  ctx.fillStyle='#b9af94';ctx.fill('evenodd');ctx.strokeStyle='#e2d4ad';ctx.lineWidth=1.4;ctx.stroke();
+ }
+ ctx.restore();
+}
+
 export function rasterWater(zones,w,h){
  const water=new Uint8Array(w*h);
  for(const loops of zones||[]){
@@ -43,6 +84,18 @@ export function drawRegionCollision(ctx,zones,project){
   ctx.fill('evenodd');ctx.stroke();
  }
  ctx.restore();
+}
+
+export function drawHillCollision(ctx,zones,elevationPieces,project){
+ if(!zones?.length)return;
+ const walk=(elevationPieces||[]).filter(piece=>piece.elevation>0||['stair','trail'].includes(piece.operation));
+ if(!walk.length){drawRegionCollision(ctx,zones,project);return;}
+ ctx.save();ctx.beginPath();
+ for(const loops of zones)for(const loop of loops){if(!loop.length)continue;ctx.moveTo(...project(...loop[0]));for(const point of loop.slice(1))ctx.lineTo(...project(...point));ctx.closePath();}
+ ctx.clip('evenodd');
+ ctx.beginPath();ctx.rect(0,0,ctx.canvas.width,ctx.canvas.height);
+ for(const piece of walk)for(const loop of piece.loops){if(!loop.length)continue;ctx.moveTo(...project(...loop[0]));for(const point of loop.slice(1))ctx.lineTo(...project(...point));ctx.closePath();}
+ ctx.clip('evenodd');drawRegionCollision(ctx,zones,project);ctx.restore();
 }
 
 export function fullCollisionTile(floor,x,y){
