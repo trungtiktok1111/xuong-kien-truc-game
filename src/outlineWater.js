@@ -66,6 +66,10 @@ export function hillHeightAtPoint(region,point){
  return .48*H+(r1-ratio)/(r1-r2)*(H-.48*H);
 }
 
+export function piecesOnRegion(region,pieces){
+ return (pieces||[]).filter(piece=>['stair','trail'].includes(piece.operation)&&piece.route&&pointInRegions(piece.route[1],[region.loops]));
+}
+
 // A single click on a hill chooses the nearest shoreline as the lower landing.
 // The clicked point is the upper landing; height comes from that hill.
 export function autoHillRoute(regions,point,width=3,bounds=null){
@@ -261,12 +265,32 @@ export function hillContours(loops,height=4){
  }));
 }
 
-export function drawRaisedHills(ctx,regions,project,unit){
+export function drawRaisedHills(ctx,regions,project,unit,elevationPieces=[]){
  if(!regions?.length||!unit)return;
  ctx.save();
  for(const region of regions){
   const contours=hillContours(region.loops.map(roundedHillLoop),region.height),height=hillHeight(region.height)*unit;
   const elevations=[0,.48,1];
+  const cutouts=piecesOnRegion(region,elevationPieces);
+  ctx.save();
+  if(cutouts.length){
+   // Exclude each stair/trail's own footprint from the hill's slope fill (even-odd), so the
+   // hill never draws over pixels the stair itself is responsible for.
+   ctx.beginPath();
+   for(const loop of contours[0]){
+    if(!loop.length)continue;
+    ctx.moveTo(...project(...loop[0]));
+    for(const point of loop.slice(1))ctx.lineTo(...project(...point));
+    ctx.closePath();
+   }
+   for(const piece of cutouts)for(const loop of piece.loops){
+    if(!loop.length)continue;
+    ctx.moveTo(...project(...loop[0]));
+    for(const point of loop.slice(1))ctx.lineTo(...project(...point));
+    ctx.closePath();
+   }
+   ctx.clip('evenodd');
+  }
   // An opaque footprint keeps water and the background from showing between slope facets.
   ctx.beginPath();
   for(const loop of contours[0]){
@@ -310,6 +334,7 @@ export function drawRaisedHills(ctx,regions,project,unit){
    ctx.fillStyle=upperLevel===1?'#768065':'#89937a';ctx.fill('evenodd');
    ctx.strokeStyle=upperLevel===1?'#aab091':'#c5c7a5';ctx.lineWidth=1.2;ctx.stroke();
   }
+  ctx.restore();
  }
  ctx.restore();
 }

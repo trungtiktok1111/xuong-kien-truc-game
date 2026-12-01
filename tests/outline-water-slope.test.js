@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {hillHeightAtPoint, elevationAt} from '../src/outlineWater.js';
+import {hillHeightAtPoint, elevationAt, piecesOnRegion} from '../src/outlineWater.js';
 
 const square={loops:[[[0,0],[10,0],[10,10],[0,10]]],height:4}; // height=4 -> peak=0, contour factors [1,.88,.72]
 
@@ -41,4 +41,14 @@ test('elevationAt falls back to the old linear guess when the stair\'s target hi
  const stair={operation:'stair',route:[[5,0],[5,5]],elevation:4,loops:[[[4.5,0],[5.5,0],[5.5,5],[4.5,5]]]};
  const flatGuess=2.5/5*4;
  assert.ok(Math.abs(elevationAt([stair],5,2.5,[])-flatGuess)<1e-6);
+});
+
+test('piecesOnRegion finds only stairs/trails landing inside this region',()=>{
+ const hillA={loops:[[[0,0],[10,0],[10,10],[0,10]]],height:4};
+ const hillB={loops:[[[20,0],[30,0],[30,10],[20,10]]],height:4};
+ const stairA={operation:'stair',route:[[5,0],[5,5]]};
+ const stairB={operation:'trail',route:[[25,0],[25,5]]};
+ const addPiece={operation:'add',route:null};
+ assert.deepEqual(piecesOnRegion(hillA,[stairA,stairB,addPiece]),[stairA]);
+ assert.deepEqual(piecesOnRegion(hillB,[stairA,stairB,addPiece]),[stairB]);
 });
