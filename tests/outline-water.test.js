@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,hillCorridor,hillSurfaceHeight,hillSummitZones,hillSummitMarkers,drawSummitMarkers,upperHillLanding,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk,bridgeMaterials} from '../src/outlineWater.js';
+import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,stairTreadElevation,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,hillCorridor,hillSurfaceHeight,hillSummitZones,hillSummitMarkers,drawSummitMarkers,upperHillLanding,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk,bridgeMaterials} from '../src/outlineWater.js';
 import {rasterOutline,mapCollision} from '../src/mapCollision.js';
 
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
@@ -102,7 +102,7 @@ test('cầu thang và đường mòn mở lối lên đồi, sàn tầng trên g
  assert.equal(mask[2*6+2],1);
  assert.equal(mask[2*6+4],1);
  assert.equal(mask[0],0);
- assert.equal(elevationAt([ramp],1.5,2),2);
+ assert.equal(elevationAt([ramp],1.5,2),3);
  assert.equal(elevationAt([ramp,platform],4,2),8);
  const ys=[];
  const ctx={save(){},restore(){},beginPath(){},moveTo(x,y){ys.push(y);},lineTo(x,y){ys.push(y);},closePath(){},fill(){},stroke(){}};
@@ -248,4 +248,9 @@ test('bậc được đục ngang bằng vào núi, không còn là tấm dốc 
  for(const tread of treads)assert.equal(new Set(tread.points.map(point=>point[1])).size,1,'mỗi mặt bậc phải nằm ngang');
  assert.equal(treads.at(-1).points[0][1],-10,'bậc cuối ngang với đỉnh núi');
  assert.deepEqual(hillCorridor(stair.route,2),[[0,3],[10,3],[10,1],[0,1]]);
+ for(let i=0;i<20;i++){
+  const x=(i+.5)/2;
+  assert.equal(elevationAt([stair],x,2),stairTreadElevation(stair,x,2),'chân nhân vật ở đúng mặt bậc '+i);
+  assert.equal(elevationAt([stair],x,2),10*(i+1)/20,'không nội suy độ cao theo hình chiếu đáy');
+ }
 });
