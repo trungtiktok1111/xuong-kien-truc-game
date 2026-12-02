@@ -1,9 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,drawRaisedHillCollision,drawElevatedReach,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,elevationStepAllowed,stairTreadElevation,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,walkPieceLoops,walkApproachLoops,hillCorridor,hillSurfaceHeight,hillSummitZones,hillSummitMarkers,drawSummitMarkers,upperHillLanding,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk,bridgeMaterials} from '../src/outlineWater.js';
+import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,drawRaisedHillCollision,drawElevatedReach,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,elevationStepAllowed,stairTreadElevation,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,walkPieceLoops,walkApproachLoops,hillCorridor,hillSurfaceHeight,hillSummitZones,hillSummitMarkers,drawSummitMarkers,upperHillLanding,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk,bridgeMaterials,bridgeHeightAt} from '../src/outlineWater.js';
 import {rasterOutline,mapCollision} from '../src/mapCollision.js';
 
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
+
+test('cầu qua nước có mặt vòm cao hơn nước và chân hai bờ vẫn nối nền',()=>{
+ const bridge={operation:'bridge',loops:[rect(1,3,19,5)],route:[[1,4],[19,4]],width:2,startElevation:0,endElevation:0,clearance:2,layer:2};
+ assert.equal(bridgeHeightAt(bridge,0),0);
+ assert.equal(bridgeHeightAt(bridge,1),0);
+ assert.equal(elevationAt([bridge],10,4),2);
+ assert.equal(elevationAt([bridge],2,4)>0,true);
+ assert.equal(elevationStepAllowed([bridge],[],.8,4,1.2,4),true);
+ assert.equal(pointInRegions([10,4],[walkPieceLoops(bridge)]),true);
+});
 
 test('mặt nước giữ hình học riêng, không biến sàn thành lỗ',()=>{
  const floor=rasterOutline([rect(0,0,8,8)],8,8);
