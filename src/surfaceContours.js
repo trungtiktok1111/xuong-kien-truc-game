@@ -178,7 +178,7 @@ function uploadedPattern(ctx,geo,url,scale){
  let image=uploadedImages.get(url);
  if(!image){
   image=new Image();uploadedImages.set(url,image);
-  image.onload=()=>{geo.bitmap=null;window.dispatchEvent(new Event('resize'));};
+  image.onload=()=>{geo.bitmap=null;geo.sketchBitmap=null;window.dispatchEvent(new Event('resize'));};
   image.src=url;
  }
  if(!image.complete||!image.naturalWidth)return null;
@@ -262,8 +262,18 @@ function paintTerrain(ctx,w,h,spec,project,{sheets=[],materials=[],sketch=spec.f
 }
 
 export function drawSurfaceTerrain(ctx,w,h,spec,project,options={}){
- if(options.sketch)return paintTerrain(ctx,w,h,spec,project,options);
  const geo=terrainGeometry(w,h,spec),key=(options.materials||[]).join('|')+'|'+Object.keys(spec.textureByKind||{}).join('|');
+ if(options.sketch){
+  if(!geo.sketchBitmap){
+   const q=Math.max(2,Math.min(8,Math.floor(Math.sqrt(2e6/(w*h))))),tile=document.createElement('canvas');
+   tile.width=w*q;tile.height=h*q;
+   paintTerrain(tile.getContext('2d'),w,h,spec,(x,y)=>[x*q,y*q],options);
+   geo.sketchBitmap=tile;
+  }
+  const [x,y]=project(0,0),[a,b]=project(1,0),[c,d]=project(0,1);
+  ctx.save();ctx.imageSmoothingEnabled=true;ctx.transform(a-x,b-y,c-x,d-y,x,y);
+  ctx.drawImage(geo.sketchBitmap,0,0,w,h);ctx.restore();return;
+ }
  if(!geo.bitmap||geo.skin!==key){
   const q=Math.max(3,Math.min(40,Math.floor(Math.sqrt(8e6/(w*h))))),tile=document.createElement('canvas');
   tile.width=w*q;tile.height=h*q;
