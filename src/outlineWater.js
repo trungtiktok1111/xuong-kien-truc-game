@@ -26,9 +26,15 @@ export function hillRegionsFromPieces(pieces){
  return pieces.filter(piece=>piece.operation==='hill').map(piece=>({id:piece.id,loops:piece.loops,height:hillHeight(piece.height),layer:terrainLayer(piece.layer||2)}));
 }
 
+const summitCache=new WeakMap();
+function summitContours(region){
+ let contours=summitCache.get(region);
+ if(!contours){contours=hillContours(region.loops.map(roundedHillLoop),region.height);summitCache.set(region,contours);}
+ return contours;
+}
 export function hillSummitZones(regions){
  return (regions||[]).flatMap(region=>{
-  const top=hillContours(region.loops.map(roundedHillLoop),region.height)[2];
+  const top=summitContours(region)[2];
   // At the sharpest mountain setting the top collapses to a point.
   return top.some(loop=>Math.abs(loop.reduce((area,p,i)=>area+p[0]*loop[(i+1)%loop.length][1]-loop[(i+1)%loop.length][0]*p[1],0))/2>=4)?[top]:[];
  });
@@ -36,7 +42,7 @@ export function hillSummitZones(regions){
 
 export function hillSummitMarkers(regions){
  return (regions||[]).map(region=>{
-  const loops=hillContours(region.loops.map(roundedHillLoop),region.height)[2];
+  const loops=summitContours(region)[2];
   const outer=loops.reduce((best,loop)=>loop.length>best.length?loop:best,[]);
   const center=outer.reduce(([x,y],p)=>[x+p[0]/outer.length,y+p[1]/outer.length],[0,0]);
   const point=pointInRegions(center,[loops])?center:outer[0];
@@ -49,7 +55,7 @@ export function drawSummitMarkers(ctx,regions,project,unit=0){
  if(!markers.length)return;
  ctx.save();ctx.lineWidth=2.5;ctx.font='bold 12px system-ui';
  for(const [index,{point,height,walkable}] of markers.entries()){
-  const contours=hillContours(regions[index].loops.map(roundedHillLoop),regions[index].height)[2];
+  const contours=summitContours(regions[index])[2];
   ctx.beginPath();
   for(const loop of contours){
    for(let i=0;i<loop.length;i++){
@@ -207,7 +213,7 @@ export function layerAt(pieces,regions,x,y){
 }
 
 export function upperHillLanding(region,point){
- const top=hillContours(region.loops.map(roundedHillLoop),region.height)[2];
+ const top=summitContours(region)[2];
  let best=null,distance=Infinity;
  for(const loop of top)for(let i=0;i<loop.length;i++){
   const a=loop[i],b=loop[(i+1)%loop.length],dx=b[0]-a[0],dy=b[1]-a[1];
@@ -266,7 +272,7 @@ export function drawElevationPiece(ctx,piece,project,unit,regions=[]){
   const nx=-dy/len*width/2,ny=dx/len*width/2,count=['stair','ridgeStair'].includes(piece.operation)?stairSteps(piece):Math.max(16,Math.ceil(len*3));
   const region=['stair','trail'].includes(piece.operation)?regions.find(h=>h.id===piece.hillId)||regions.find(h=>pointInRegions(b,[h.loops])):null;
   const at=(v,side=0)=>[a[0]+dx*v+nx*side,a[1]+dy*v+ny*side];
-  const contours=region?hillContours(region.loops.map(roundedHillLoop),region.height):null;
+  const contours=region?summitContours(region):null;
   const altitudeAt=(x,y)=>region?surfaceHeightAtContours(region,contours,x,y)*unit:0;
   const altitude=v=>region?altitudeAt(...at(v)):(piece.operation==='bridge'?bridgeHeightAt(piece,v):(+piece.startElevation||0)+((piece.endElevation??piece.elevation??0)-(+piece.startElevation||0))*v)*unit;
   const corner=(v,side,z)=>{const p=project(a[0]+dx*v+nx*side,a[1]+dy*v+ny*side);return [p[0],p[1]-z];};
@@ -489,7 +495,7 @@ function bandHeight(point,quad,lower,upper){
 
 export function hillSurfaceHeight(region,x,y){
  if(!region||!pointInRegions([x,y],[region.loops]))return 0;
- const contours=hillContours(region.loops.map(roundedHillLoop),region.height);
+ const contours=summitContours(region);
  return surfaceHeightAtContours(region,contours,x,y);
 }
 
@@ -508,13 +514,34 @@ function surfaceHeightAtContours(region,contours,x,y){
  return 0;
 }
 
+const hillMeshCache=new WeakMap();
+function hillMesh(region,paths){
+ const old=hillMeshCache.get(region);
+ if(old?.paths===paths)return old;
+ const contours=summitContours(region);
+ const cuts=paths.filter(p=>['stair','trail'].includes(p.operation)&&p.route&&(p.hillId===region.id||!p.hillId&&pointInRegions(p.route[1],[region.loops])));
+ const corridors=cuts.map(cut=>[hillCorridor(cut.route,+cut.width||3)]);
+ const levels=[0,1].map(level=>{
+  const faces=[];
+  for(let ring=0;ring<contours[level].length;ring++){
+   const lower=contours[level][ring],upper=contours[level+1][ring];
+   for(let i=0;i<lower.length;i++){
+    const j=(i+1)%lower.length,quad=[lower[i],lower[j],upper[j],upper[i]];
+    const fragments=corridors.length?polygonClipping.difference([quad],...corridors):[[quad]];
+    faces.push({quad,fragments});
+   }
+  }
+  const top=corridors.length?polygonClipping.difference(polygonClipping.xor(...contours[level+1].map(loop=>[loop])),...corridors):[contours[level+1]];
+  return {faces,top};
+ });
+ const mesh={paths,contours,levels};hillMeshCache.set(region,mesh);return mesh;
+}
+
 export function drawRaisedHills(ctx,regions,project,unit,paths=[]){
  if(!regions?.length||!unit)return;
  ctx.save();
  for(const region of regions){
-  const contours=hillContours(region.loops.map(roundedHillLoop),region.height),height=hillHeight(region.height)*unit;
-  const cuts=paths.filter(p=>['stair','trail'].includes(p.operation)&&p.route&&(p.hillId===region.id||!p.hillId&&pointInRegions(p.route[1],[region.loops])));
-  const corridors=cuts.map(cut=>[hillCorridor(cut.route,+cut.width||3)]);
+  const mesh=hillMesh(region,paths),contours=mesh.contours,height=hillHeight(region.height)*unit;
   const elevations=[0,.48,1];
   // An opaque footprint keeps water and the background from showing between slope facets.
   ctx.beginPath();
@@ -526,20 +553,14 @@ export function drawRaisedHills(ctx,regions,project,unit,paths=[]){
   }
   ctx.fillStyle='#4d563c';ctx.fill('evenodd');
   for(let level=0;level<2;level++){
-   const faces=[];
-   for(let ring=0;ring<contours[level].length;ring++){
-    const lower=contours[level][ring],upper=contours[level+1][ring];
-    for(let i=0;i<lower.length;i++){
-     const j=(i+1)%lower.length;
-     const quad=[lower[i],lower[j],upper[j],upper[i]];
+   const faces=mesh.levels[level].faces.map(face=>{
+     const {quad}=face;
      const a=project(...quad[0]),b=project(...quad[1]);
      const shade=Math.max(-.12,Math.min(.12,(b[0]-a[0])/(Math.hypot(b[0]-a[0],b[1]-a[1])||1)*.12));
-     faces.push({quad,depth:(a[1]+b[1])/2,shade});
-    }
-   }
+     return {...face,depth:(a[1]+b[1])/2,shade};
+   });
    faces.sort((a,b)=>a.depth-b.depth);
-   for(const {quad,shade} of faces){
-    const fragments=corridors.length?polygonClipping.difference([quad],...corridors):[[quad]];
+   for(const {quad,shade,fragments} of faces){
     if(!fragments.length)continue;
     ctx.beginPath();
     for(const polygon of fragments)for(const loop of polygon){
@@ -556,7 +577,7 @@ export function drawRaisedHills(ctx,regions,project,unit,paths=[]){
    }
    const upperLevel=level+1;
    ctx.beginPath();
-   const top=corridors.length?polygonClipping.difference(polygonClipping.xor(...contours[upperLevel].map(loop=>[loop])),...corridors):[contours[upperLevel]];
+   const top=mesh.levels[level].top;
    for(const polygon of top)for(const loop of polygon){
     for(let i=0;i<loop.length;i++){
      const p=project(...loop[i]),at=[p[0],p[1]-height*elevations[upperLevel]];
