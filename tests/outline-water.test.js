@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,hillCorridor,hillSurfaceHeight} from '../src/outlineWater.js';
-import {rasterOutline} from '../src/mapCollision.js';
+import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,hillCorridor,hillSurfaceHeight,bridgeMaterials} from '../src/outlineWater.js';
+import {rasterOutline,mapCollision} from '../src/mapCollision.js';
 
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
 
@@ -140,6 +140,25 @@ test('cầu nối mở lối qua nước và nội suy cao độ theo hai đầu
  assert.ok(fills.includes('#684b30'),'cầu có trụ lan can');
  assert.ok(fills.includes('#b59465'),'cầu có tay vịn liên tục');
  assert.ok(Math.min(...ys)<-18,'lan can cao hơn mặt cầu');
+ assert.ok(bridgeMaterials.length>=4);
+ for(const [material] of bridgeMaterials){
+  const colors=[];
+  const painted={...ctx,fill(){colors.push(this.fillStyle);}};
+  drawElevationPiece(painted,{...bridge,material},(x,y)=>[x,y],2);
+  assert.ok(colors.length>20,material+' có mặt cầu và thành cầu');
+  if(material!=='wood')assert.notEqual(colors[0],fills[0],material+' có màu dầm riêng');
+ }
+});
+
+test('lối đi qua cầu vượt vùng cấm, nhân vật không đi được cạnh cầu',()=>{
+ const w=20,h=12,water=rasterWater([[rect(6,0,14,12)]],w,h);
+ const bridge={operation:'bridge',loops:[rect(4,4,16,8)],route:[[4,6],[16,6]],width:4,elevation:5};
+ const walk=elevationWalkMask([bridge],w,h),blk=water.map((v,i)=>v&&!walk[i]?1:0);
+ const collision=mapCollision({w,h,blk,cfg:{outline:{loops:[rect(0,0,w,h)],floorCollision:true}}});
+ assert.equal(collision.free(5,6,.28),true,'bờ thứ nhất đi được');
+ for(let x=5;x<=15;x+=.2)assert.equal(collision.free(x,6,.28),true,'đi suốt mặt cầu');
+ assert.equal(collision.free(15,6,.28),true,'bờ thứ hai đi được');
+ assert.equal(collision.free(10,2,.28),false,'mặt nước ngoài cầu bị chặn');
 });
 
 test('cầu thang khoét hình chiếu của sườn đồi và chạm mặt trên',()=>{
