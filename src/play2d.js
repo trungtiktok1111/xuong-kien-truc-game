@@ -1,6 +1,6 @@
 import {miniatureHouseHeadroom} from './miniatureHouse.js';
 import {drawSurfaceTerrain,surfaceTerrainTile,tunnelSurfaceWalls} from './surfaceContours.js';
-import {drawOutlineWater,drawRaisedHills,drawRaisedHillCollision,drawElevatedReach,hillCoversWall,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,drawElevationPiece,elevationAt,layerAt,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk,walkApproachLoops,pointInRegions} from './outlineWater.js';
+import {drawOutlineWater,drawRaisedHills,drawRaisedHillCollision,drawElevatedReach,hillCoversWall,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,drawElevationPiece,elevationAt,elevationStepAllowed,layerAt,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk,walkApproachLoops,pointInRegions} from './outlineWater.js';
 import {campaignStart,mapLinkLanding} from './mapLinks2d.js';
 import {bridgeHeight,bridgeRails,drawSettlementBridge,pickBridge} from './settlementBridge.js';
 import {tiledDepth} from './tiledScene.js';
@@ -294,9 +294,12 @@ export function play2D(o){
     const floor=collision.floor;
     if(floor&&!floor.sweep(ax,ay,bx,by,r))return false;
     const steps=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/.07));
+    let previousX=ax,previousY=ay;
     for(let i=1;i<=steps;i++){
       const t=i/steps;
-      if(!free(ax+(bx-ax)*t,ay+(by-ay)*t,r,plan,!!floor,top))return false;
+      const x=ax+(bx-ax)*t,y=ay+(by-ay)*t;
+      if(!free(x,y,r,plan,!!floor,top)||!elevationStepAllowed(CF.outline?.elevationPieces,CF.outline?.hillRegions,previousX,previousY,x,y))return false;
+      previousX=x;previousY=y;
     }
     return true;
   }
@@ -330,7 +333,7 @@ export function play2D(o){
     const hf=(i,j)=>{const dx=Math.abs(i-gi),dy=Math.abs(j-gj);return (dx+dy)+(1.4142-2)*Math.min(dx,dy);};
     const s0=sj*NW+si,g0=gj*NW+gi;g[s0]=0;ps(s0,hf(si,sj));let found=false;
     while(hp.length){const [,k]=pp();if(done[k])continue;done[k]=1;if(k===g0){found=true;break;}const i=k%NW,j=(k/NW)|0;
-      for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const ni=i+di,nj=j+dj;if(!nfree(a,ni,nj,r))continue;if(di&&dj&&!(nfree(a,i+di,j,r)&&nfree(a,i,j+dj,r)))continue;if((collision.floor||ceilings.length)&&!clearSeg((i+.5)/PQ,(j+.5)/PQ,(ni+.5)/PQ,(nj+.5)/PQ,r))continue;const nk=nj*NW+ni,c=g[k]+(di&&dj?1.4142:1);if(c<g[nk]){g[nk]=c;par[nk]=k;ps(nk,c+hf(ni,nj));}}}
+      for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const ni=i+di,nj=j+dj;if(!nfree(a,ni,nj,r))continue;if(di&&dj&&!(nfree(a,i+di,j,r)&&nfree(a,i,j+dj,r)))continue;if((collision.floor||ceilings.length||terrainWalk.terrain.length)&&!clearSeg((i+.5)/PQ,(j+.5)/PQ,(ni+.5)/PQ,(nj+.5)/PQ,r))continue;const nk=nj*NW+ni,c=g[k]+(di&&dj?1.4142:1);if(c<g[nk]){g[nk]=c;par[nk]=k;ps(nk,c+hf(ni,nj));}}}
     if(!found)return null;
     const raw=[];for(let k=g0;k>=0;k=par[k])raw.push({x:((k%NW)+.5)/PQ,y:(((k/NW)|0)+.5)/PQ});raw.reverse();
     const pts=[{x:sx,y:sy},...raw,{x:gx,y:gy}],out=[];let i=0;
@@ -359,7 +362,7 @@ export function play2D(o){
     stuckT=Math.hypot(P.x-px0,P.y-py0)<st*.35?stuckT+dt:0;if(stuckT>.45){stuckT=0;repath();}}
   function toPlane(cx0,cy0){const r=cv.getBoundingClientRect(),sx=cx0-r.left,sy=cy0-r.top;if(!VIEW)return null;const deck=pickBridge(bridge,VIEW.bridgeProject,VIEW.bridgeUnit,sx,sy);if(deck)return deck;const worldAt=(x,y)=>{if(VIEW.ang)return {x:(x-VIEW.ox0)/VIEW.cw,y:(y-VIEW.oy0)/VIEW.ch};if(VIEW.iso){const a=(x-VIEW.ox0)/VIEW.hw,b=(y-VIEW.oy0)/VIEW.hh;return {x:(a+b)/2,y:(b-a)/2};}return {x:(x-VIEW.ox)/VIEW.s,y:(y-VIEW.oy)/VIEW.s};};if(VIEW.iso){const projection=VIEW.ang?((x,y)=>[VIEW.ox0+x*VIEW.cw,VIEW.oy0+y*VIEW.ch]):((x,y)=>[VIEW.ox0+(x-y)*VIEW.hw,VIEW.oy0+(x+y)*VIEW.hh]);const elevated=pickElevatedWalk(sx,sy,worldAt,projection,VIEW.outlineUnit,CF.outline?.elevationPieces,CF.outline?.hillRegions);if(elevated)return elevated;}return worldAt(sx,sy);}
   function calcReach(){const a=nodesOf(.28),out=new Float32Array(W*H);let [si,sj]=nOf(P.x,P.y);if(!nfree(a,si,sj,.28)){const g=snapFree(P.x,P.y,.28,1.5);if(!g)return out;[si,sj]=nOf(g.x,g.y);}
-    const seen=new Uint8Array(NW*NH),q=[sj*NW+si];seen[q[0]]=1;for(let h=0;h<q.length;h++){const k=q[h],i=k%NW,j=(k/NW)|0;out[((j/PQ)|0)*W+((i/PQ)|0)]+=1/(PQ*PQ);for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const ni=i+di,nj=j+dj;if(!nfree(a,ni,nj,.28))continue;if(di&&dj&&!(nfree(a,i+di,j,.28)&&nfree(a,i,j+dj,.28)))continue;const nk=nj*NW+ni;if(seen[nk]||(collision.floor||ceilings.length)&&!clearSeg((i+.5)/PQ,(j+.5)/PQ,(ni+.5)/PQ,(nj+.5)/PQ,.28))continue;seen[nk]=1;q.push(nk);}}
+    const seen=new Uint8Array(NW*NH),q=[sj*NW+si];seen[q[0]]=1;for(let h=0;h<q.length;h++){const k=q[h],i=k%NW,j=(k/NW)|0;out[((j/PQ)|0)*W+((i/PQ)|0)]+=1/(PQ*PQ);for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const ni=i+di,nj=j+dj;if(!nfree(a,ni,nj,.28))continue;if(di&&dj&&!(nfree(a,i+di,j,.28)&&nfree(a,i,j+dj,.28)))continue;const nk=nj*NW+ni;if(seen[nk]||(collision.floor||ceilings.length||terrainWalk.terrain.length)&&!clearSeg((i+.5)/PQ,(j+.5)/PQ,(ni+.5)/PQ,(nj+.5)/PQ,.28))continue;seen[nk]=1;q.push(nk);}}
     return out;}
   function resetAll(){PATH=null;GOAL=null;REACH=null;camMode=0;setZ(CF.cameraZoom||1);if(chkBox){chkBox.remove();chkBox=null;}TB.firstChild.textContent='Camera: theo nhân vật';start();if(showReach)REACH=calcReach();}
   /* ---- tự kiểm: chạy bằng mã trên đúng cảnh đang chơi (kết quả logic, chưa phải quan sát trực quan) ---- */
