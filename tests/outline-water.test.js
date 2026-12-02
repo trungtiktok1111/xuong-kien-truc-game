@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,hillCorridor,hillSurfaceHeight,bridgeMaterials} from '../src/outlineWater.js';
+import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,hillCorridor,hillSurfaceHeight,hillSummitZones,hillSummitMarkers,restoreElevationWalkBlocks,pickElevatedWalk,bridgeMaterials} from '../src/outlineWater.js';
 import {rasterOutline,mapCollision} from '../src/mapCollision.js';
 
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
@@ -159,6 +159,46 @@ test('lối đi qua cầu vượt vùng cấm, nhân vật không đi được c
  for(let x=5;x<=15;x+=.2)assert.equal(collision.free(x,6,.28),true,'đi suốt mặt cầu');
  assert.equal(collision.free(15,6,.28),true,'bờ thứ hai đi được');
  assert.equal(collision.free(10,2,.28),false,'mặt nước ngoài cầu bị chặn');
+});
+
+test('nhân vật đi theo bậc từ chân đồi, qua mặt đỉnh bằng và cầu sang đồi khác',()=>{
+ const w=60,h=30,hills=[{id:'a',loops:[rect(5,5,21,21)],height:22,layer:2},{id:'b',loops:[rect(35,5,51,21)],height:22,layer:2}];
+ const a=autoHillRoute(hills,[13,20],3,[w,h]),b=autoHillRoute(hills,[43,20],3,[w,h]);
+ const stairs=[a,b].map((route,i)=>({operation:'stair',hillId:hills[i].id,route:[route.start,route.end],loops:[hillCorridor([route.start,route.end],3)],width:3,elevation:22}));
+ const [left,right]=hillSummitMarkers(hills);
+ const bridge={operation:'bridge',route:[left.point,right.point],loops:[hillCorridor([left.point,right.point],3)],width:3,startElevation:22,endElevation:22,elevation:22};
+ const walk=elevationWalkMask([...stairs,bridge],w,h,hills),blocked=rasterWater(hills.map(region=>region.loops),w,h);
+ const blk=blocked.map((v,i)=>v&&!walk[i]?1:0);
+ const restored=restoreElevationWalkBlocks(blocked,{hillRegions:hills,hillZones:hills.map(region=>region.loops),elevationPieces:[...stairs,bridge]},w,h);
+ assert.deepEqual(restored,blk,'màn cũ cũng mở lại lối cầu thang và mặt đỉnh khi chơi thử');
+ assert.equal(blocked[13*w+13],1,'bản lưu cũ từng chặn mặt đỉnh');
+ assert.equal(restored[13*w+13],0,'mặt đỉnh của bản lưu cũ nay đi được');
+ const collision=mapCollision({w,h,blk,cfg:{outline:{loops:[rect(0,0,w,h)],floorCollision:true}}});
+ const routeFree=(start,end)=>{for(let i=0;i<=100;i++){const t=i/100;assert.equal(collision.free(start[0]+(end[0]-start[0])*t,start[1]+(end[1]-start[1])*t,.28),true,'đường đi liên tục');}};
+ routeFree(...stairs[0].route);routeFree(stairs[0].route[1],left.point);
+ routeFree(...bridge.route);routeFree(right.point,stairs[1].route[1]);routeFree(...stairs[1].route);
+ assert.equal(elevationAt([...stairs,bridge],...left.point,hills),22,'nhân vật đứng đúng cao độ trên đỉnh bằng');
+ assert.equal(elevationAt(stairs,...stairs[0].route[0],hills),0,'chân cầu thang cùng cao độ nền');
+ assert.equal(collision.free(9,13,.28),false,'sườn đồi ngoài cầu thang bị chặn');
+ assert.equal(hillSummitZones([{loops:[rect(5,5,21,21)],height:48}]).length,0,'đỉnh nhọn không thành mặt sàn đi bộ');
+ const project=(x,y)=>[300+(x-y)*8,100+(x+y)*4],worldAt=(sx,sy)=>{const a=(sx-300)/8,b=(sy-100)/4;return {x:(a+b)/2,y:(b-a)/2};};
+ for(const point of [left.point,[28,13],right.point]){
+  const [sx,sy]=project(...point),picked=pickElevatedWalk(sx,sy-22*3,worldAt,project,3,[...stairs,bridge],hills);
+  assert.ok(picked&&Math.hypot(picked.x-point[0],picked.y-point[1])<.1,'nhấp trên mặt cao chọn đúng tọa độ đi');
+ }
+});
+
+test('cầu thang nối hai đỉnh khác cao độ vẫn là một tuyến đi liên tục',()=>{
+ const w=55,h=25,hills=[{id:'low',loops:[rect(4,4,18,20)],height:12},{id:'high',loops:[rect(36,4,50,20)],height:24}];
+ const [left,right]=hillSummitMarkers(hills),stairs={operation:'ridgeStair',route:[left.point,right.point],loops:[hillCorridor([left.point,right.point],3)],width:3,startElevation:12,endElevation:24,elevation:24};
+ const walk=elevationWalkMask([stairs],w,h,hills),hillBlock=rasterWater(hills.map(hill=>hill.loops),w,h);
+ const blk=hillBlock.map((v,i)=>v&&!walk[i]?1:0),collision=mapCollision({w,h,blk,cfg:{outline:{loops:[rect(0,0,w,h)],floorCollision:true}}});
+ for(let i=0;i<=100;i++){
+  const t=i/100,x=left.point[0]+(right.point[0]-left.point[0])*t,y=left.point[1]+(right.point[1]-left.point[1])*t;
+  assert.equal(collision.free(x,y,.28),true);
+ }
+ assert.equal(elevationAt([stairs],...left.point,hills),12);
+ assert.equal(elevationAt([stairs],...right.point,hills),24);
 });
 
 test('cầu thang khoét hình chiếu của sườn đồi và chạm mặt trên',()=>{
