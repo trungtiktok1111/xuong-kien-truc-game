@@ -102,6 +102,21 @@ export function terrainFootprintFree(outline,x,y,r,navigation=terrainNavigation(
  return true;
 }
 
+function stairSteps(piece){
+ const [a,b]=piece.route||[[0,0],[0,0]];
+ const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+ return Math.max(8,Math.ceil(Math.max(length*2,Math.abs((piece.endElevation||piece.elevation||0)-(piece.startElevation||0)))));
+}
+
+// The character's feet must use the same upper surface as the visible tread.
+export function stairTreadElevation(piece,x,y,region=null){
+ const [a,b]=piece.route,dx=b[0]-a[0],dy=b[1]-a[1];
+ const t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));
+ const end=t===0?0:Math.min(1,(Math.floor(t*stairSteps(piece))+1)/stairSteps(piece));
+ const px=a[0]+dx*end,py=a[1]+dy*end;
+ return region?hillSurfaceHeight(region,px,py):(piece.startElevation||0)+((piece.endElevation??piece.elevation??0)-(piece.startElevation||0))*end;
+}
+
 export function elevationAt(pieces,x,y,regions=[]){
  let height=0;
  for(const region of regions)if(pointInRegions([x,y],hillSummitZones([region])))height=Math.max(height,hillHeight(region.height));
@@ -109,6 +124,9 @@ export function elevationAt(pieces,x,y,regions=[]){
   if(!pointInRegions([x,y],[piece.loops]))continue;
   if(piece.route){
    const region=['stair','trail'].includes(piece.operation)?regions.find(h=>h.id===piece.hillId)||regions.find(h=>pointInRegions(piece.route[1],[h.loops])):null;
+   if(piece.operation==='stair'||piece.operation==='ridgeStair'){
+    height=Math.max(height,stairTreadElevation(piece,x,y,region));continue;
+   }
    if(region){height=Math.max(height,hillSurfaceHeight(region,x,y));continue;}
    const [[ax,ay],[bx,by]]=piece.route,dx=bx-ax,dy=by-ay;
    const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
@@ -206,7 +224,7 @@ export function drawElevationPiece(ctx,piece,project,unit,regions=[]){
  if(piece.route&&['stair','trail','bridge','ridgeStair'].includes(piece.operation)){
   const [a,b]=piece.route,dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
   const width=Math.max(1,Math.min(32,+piece.width||3));
-  const nx=-dy/len*width/2,ny=dx/len*width/2,count=['stair','ridgeStair'].includes(piece.operation)?Math.max(8,Math.ceil(Math.max(len*2,Math.abs((piece.endElevation||piece.elevation||0)-(piece.startElevation||0))))):Math.max(16,Math.ceil(len*3));
+  const nx=-dy/len*width/2,ny=dx/len*width/2,count=['stair','ridgeStair'].includes(piece.operation)?stairSteps(piece):Math.max(16,Math.ceil(len*3));
   const region=['stair','trail'].includes(piece.operation)?regions.find(h=>h.id===piece.hillId)||regions.find(h=>pointInRegions(b,[h.loops])):null;
   const at=(v,side=0)=>[a[0]+dx*v+nx*side,a[1]+dy*v+ny*side];
   const contours=region?hillContours(region.loops.map(roundedHillLoop),region.height):null;
