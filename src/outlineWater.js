@@ -103,6 +103,33 @@ export function drawElevationPiece(ctx,piece,project,unit,regions=[]){
   const altitude=v=>region?altitudeAt(...at(v)):(piece.startElevation||0)*unit+((piece.endElevation??piece.elevation??0)-(piece.startElevation||0))*unit*v;
   const corner=(v,side,z)=>{const p=project(a[0]+dx*v+nx*side,a[1]+dy*v+ny*side);return [p[0],p[1]-z];};
   const face=(points,color,edge)=>{ctx.beginPath();ctx.moveTo(...points[0]);for(const point of points.slice(1))ctx.lineTo(...point);ctx.closePath();ctx.fillStyle=color;ctx.fill();if(edge){ctx.strokeStyle=edge;ctx.lineWidth=.8;ctx.stroke();}};
+  if(piece.operation==='bridge'){
+   const deck=v=>altitude(v),thickness=Math.max(3,unit*.32),rail=Math.max(12,unit*2.2);
+   const panels=Math.max(6,Math.ceil(len/3)),posts=Math.max(2,Math.ceil(len/5));
+   // A continuous load-bearing deck, two longitudinal girders and end abutments.
+   for(const side of [-1,1]){
+    face([corner(0,side,deck(0)),corner(1,side,deck(1)),corner(1,side,deck(1)-thickness),corner(0,side,deck(0)-thickness)],side<0?'#644529':'#553a25','#30281d');
+    face([corner(0,side*.78,deck(0)-thickness),corner(1,side*.78,deck(1)-thickness),corner(1,side*.78,deck(1)-thickness*1.55),corner(0,side*.78,deck(0)-thickness*1.55)],'#403728');
+   }
+   for(const v of [0,1])face([corner(v,-1,deck(v)),corner(v,1,deck(v)),corner(v,1,deck(v)-thickness*1.5),corner(v,-1,deck(v)-thickness*1.5)],'#807052','#403224');
+   // Closely joined planks remain one walkable surface across the whole span.
+   for(let i=0;i<panels;i++){
+    const t=i/panels,u=(i+1)/panels;
+    face([corner(t,-1,deck(t)),corner(t,1,deck(t)),corner(u,1,deck(u)),corner(u,-1,deck(u))],i%2?'#a77c4b':'#b58b58','#63462c');
+   }
+   // Posts and handrails belong to the bridge rather than separate placed objects.
+   for(const side of [-1,1]){
+    for(let i=0;i<=posts;i++){
+     const v=i/posts,z=deck(v),w=Math.min(.13,1/posts/4);
+     face([corner(Math.max(0,v-w),side,z),corner(Math.min(1,v+w),side,z),corner(Math.min(1,v+w),side,z+rail),corner(Math.max(0,v-w),side,z+rail)],'#684b30','#342c21');
+    }
+    for(const fraction of [.55,1]){
+     const z0=deck(0)+rail*fraction,z1=deck(1)+rail*fraction;
+     face([corner(0,side,z0),corner(1,side,z1),corner(1,side,z1+Math.max(2,unit*.12)),corner(0,side,z0+Math.max(2,unit*.12))],fraction===1?'#b59465':'#84613d','#443322');
+    }
+   }
+   ctx.restore();return;
+  }
   for(let i=0;i<count;i++){
    const t=i/count,u=(i+1)/count,z0=altitude(t),z1=altitude(u);
    if(piece.operation==='stair'){
