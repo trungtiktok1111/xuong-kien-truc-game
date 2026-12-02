@@ -261,6 +261,23 @@ function paintTerrain(ctx,w,h,spec,project,{sheets=[],materials=[],sketch=spec.f
  ctx.restore();
 }
 
+export function drawVisibleTerrain(ctx,bitmap,w,h,project){
+ const [x,y]=project(0,0),[a,b]=project(1,0),[c,d]=project(0,1);
+ const ux=a-x,uy=b-y,vx=c-x,vy=d-y,det=ux*vy-uy*vx;
+ if(Math.abs(det)<1e-8)return;
+ const transform=ctx.getTransform(),screenW=ctx.canvas.width/Math.hypot(transform.a,transform.b),screenH=ctx.canvas.height/Math.hypot(transform.c,transform.d);
+ const corners=[[0,0],[screenW,0],[screenW,screenH],[0,screenH]].map(([sx,sy])=>{
+  const dx=sx-x,dy=sy-y;return [(dx*vy-dy*vx)/det,(dy*ux-dx*uy)/det];
+ });
+ const left=Math.max(0,Math.floor(Math.min(...corners.map(p=>p[0]))-2)),top=Math.max(0,Math.floor(Math.min(...corners.map(p=>p[1]))-2));
+ const right=Math.min(w,Math.ceil(Math.max(...corners.map(p=>p[0]))+2)),bottom=Math.min(h,Math.ceil(Math.max(...corners.map(p=>p[1]))+2));
+ if(right<=left||bottom<=top)return;
+ const qx=bitmap.width/w,qy=bitmap.height/h;
+ ctx.save();ctx.imageSmoothingEnabled=true;ctx.transform(ux,uy,vx,vy,x,y);
+ ctx.drawImage(bitmap,left*qx,top*qy,(right-left)*qx,(bottom-top)*qy,left,top,right-left,bottom-top);
+ ctx.restore();
+}
+
 export function drawSurfaceTerrain(ctx,w,h,spec,project,options={}){
  const geo=terrainGeometry(w,h,spec),key=(options.materials||[]).join('|')+'|'+Object.keys(spec.textureByKind||{}).join('|');
  if(options.sketch){
@@ -270,9 +287,7 @@ export function drawSurfaceTerrain(ctx,w,h,spec,project,options={}){
    paintTerrain(tile.getContext('2d'),w,h,spec,(x,y)=>[x*q,y*q],options);
    geo.sketchBitmap=tile;
   }
-  const [x,y]=project(0,0),[a,b]=project(1,0),[c,d]=project(0,1);
-  ctx.save();ctx.imageSmoothingEnabled=true;ctx.transform(a-x,b-y,c-x,d-y,x,y);
-  ctx.drawImage(geo.sketchBitmap,0,0,w,h);ctx.restore();return;
+  drawVisibleTerrain(ctx,geo.sketchBitmap,w,h,project);return;
  }
  if(!geo.bitmap||geo.skin!==key){
   const q=Math.max(3,Math.min(40,Math.floor(Math.sqrt(8e6/(w*h))))),tile=document.createElement('canvas');
@@ -280,9 +295,7 @@ export function drawSurfaceTerrain(ctx,w,h,spec,project,options={}){
   paintTerrain(tile.getContext('2d'),w,h,spec,(x,y)=>[x*q,y*q],options);
   geo.bitmap=tile;geo.skin=key;
  }
- const [x,y]=project(0,0),[a,b]=project(1,0),[c,d]=project(0,1);
- ctx.save();ctx.imageSmoothingEnabled=true;ctx.transform(a-x,b-y,c-x,d-y,x,y);
- ctx.drawImage(geo.bitmap,0,0,w,h);ctx.restore();
+ drawVisibleTerrain(ctx,geo.bitmap,w,h,project);
 }
 
 export function surfaceTerrainTile(map,sheet){
