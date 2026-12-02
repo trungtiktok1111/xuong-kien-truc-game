@@ -416,6 +416,7 @@ export function play2D(o){
     if(GL&&!(o.onDoor&&DR.some(d=>d.advanceGoal!=null&&d.advanceGoal===GL.id))&&Math.hypot(GL.x-P.x,GL.y-P.y)<.6){if(!GL.hit){GL.hit=1;L.fire('goal');if(over||!GL)return;}if(winMode==='goal'||(winMode==='both'&&!E.length&&!hidEn()))end(true);else if(winMode==='both'){said={n:{x:GL.x,y:GL.y,name:'Đích',text:'Còn quái chưa diệt!'},t:1.2};}}
     for(let i=items.length-1;i>=0;i--)if(Math.hypot(items[i].x-P.x,items[i].y-P.y)<.6){items.splice(i,1);P.hp=Math.min(CF.hp,P.hp+1);}
   }
+  let visibleWallCache=null;
   function draw(){
     const w=cv.clientWidth,h=cv.clientHeight,dp=Math.min(devicePixelRatio||1,2);if(cv.width!==Math.round(w*dp)||cv.height!==Math.round(h*dp)){cv.width=Math.round(w*dp);cv.height=Math.round(h*dp);}
     cx.setTransform(dp,0,0,dp,0,0);cx.imageSmoothingEnabled=CQ>16;cx.fillStyle='#10161d';cx.fillRect(0,0,w,h);
@@ -427,7 +428,12 @@ export function play2D(o){
     let pX=()=>0,pY=()=>0;
     const geo=ISO&&outline2D(CF.outline,ANG,EN);
     const hillZones=CF.outline?.hillZones||CF.outline?.hillRegions?.map(region=>region.loops);
-    const visibleGeo=geo&&hillZones?.length?{...geo,walls:geo.walls.filter(wall=>!hillCoversWall(wall,hillZones))}:geo;
+    let visibleGeo=geo;
+    if(geo&&hillZones?.length){
+      if(!visibleWallCache||visibleWallCache.geo!==geo||visibleWallCache.hills!==hillZones)
+        visibleWallCache={geo,hills:hillZones,result:{...geo,walls:geo.walls.filter(wall=>!hillCoversWall(wall,hillZones))}};
+      visibleGeo=visibleWallCache.result;
+    }
     const wallImage=outlineWallImage(CF.outline,sheets);
     const dungeon=CF.outline?.surface?.baseKind==='void'||CF.outline?.surface?.layout?.startsWith('terrain-dungeon-')||!!CF.outline?.floorCollision&&!CF.outline?.surface;
     if(ANG){const cw=s*1.5,ch=cw*ANG_R,ox0=w/2-CEN.x*cw,oy0=h/2-CEN.y*ch+focusHeight+focusBody,hw=cw/2;pX=(x,y)=>ox0+x*cw;pY=(x,y)=>oy0+y*ch;VIEW={iso:1,ang:1,ox0,oy0,cw,ch};if(geo){stoneBackdrop(cx,w,h,dungeon);drawFloorSlab(cx,visibleGeo,(x,y)=>[pX(x,y),pY(x,y)],s*.75);cx.save();clipOutline(cx,geo,(x,y)=>[pX(x,y),pY(x,y)]);}else{cx.fillStyle='#1b2a1f';cx.fillRect(0,0,w,h);}
@@ -464,7 +470,11 @@ export function play2D(o){
     const tunnelGeo=ISO&&CF.outline?.surface?tunnelSurfaceWalls(W,H,CF.outline.surface,ANG,!!CF.outlineTemplate):null;
     const ents=[...builtWalls,...(visibleGeo?visibleGeo.walls.map(wall=>({wall,k:wall.k})):[]),...(tunnelGeo?tunnelGeo.walls.filter(wall=>!hillCoversWall(wall,hillZones)).map(wall=>({wall,k:wall.k,geometry:tunnelGeo})):[]),...raisedHills.map(hill=>({hill,k:hill.loops.flat().reduce((max,[x,y])=>Math.max(max,ANG?y:x+y),-Infinity)})),{y:P.y,x:P.x,p:1,k:kk(P.x,P.y)},...E.map(e=>({y:e.y,x:e.x,e,k:kk(e.x,e.y)})),...NP.map(n=>({y:n.y,x:n.x,n,k:kk(n.x,n.y)})),...CH.map(c=>({y:c.y,x:c.x,c,k:kk(c.x,c.y)})),...(GL?[{y:GL.y,x:GL.x,g:GL,k:kk(GL.x,GL.y)}]:[]),...(ISO?GR.map(g=>({y:g.yb,x:g.xc,grp:g})):[]),...DCL.filter(d=>!d.wallLine&&!coverSet.has(d)).map(d=>({y:d.flat?-1e4+d.y:d.y,x:d.flat?-1e4+d.x:d.x+1,dc:d,k:d.tiledLayer!==undefined?tiledDepth(d,W,H,ANG):d.placedProp?(ANG?d.y+1:d.x+d.y+2):ANG?(d.flat?-1e4+d.y:depthAng(d)):undefined}))].sort(ISO?((a,b)=>(a.k!=null?a.k:a.x+a.y)-(b.k!=null?b.k:b.x+b.y)):((a,b)=>a.y-b.y));
     for(const elevated of elevatedPieces)ents.push({elevated,k:['bridge','ridgeStair'].includes(elevated.operation)?hillDepth+.01:Math.max(hillDepth+.01,elevated.loops.flat().reduce((max,[x,y])=>Math.max(max,ANG?y:x+y),-Infinity))});
-    if(elevatedPieces.length||raisedHills.length)ents.sort((a,b)=>(a.hill?.layer||a.elevated?.layer||(a.x!=null?layerAt(elevatedPieces,raisedHills,a.x,a.y):1))-(b.hill?.layer||b.elevated?.layer||(b.x!=null?layerAt(elevatedPieces,raisedHills,b.x,b.y):1))||(a.k!=null?a.k:a.x+a.y)-(b.k!=null?b.k:b.x+b.y));
+    if(elevatedPieces.length||raisedHills.length){
+      for(const entry of ents)entry.sceneLayer=entry.hill?.layer||entry.elevated?.layer||
+        (entry.x!=null?layerAt(elevatedPieces,raisedHills,entry.x,entry.y):1);
+      ents.sort((a,b)=>a.sceneLayer-b.sceneLayer||(a.k!=null?a.k:a.x+a.y)-(b.k!=null?b.k:b.x+b.y));
+    }
     const ox1=ox,oy1=oy,TC=[];
     const grounded=!!geo;
     function actorShadow(q){
@@ -554,7 +564,12 @@ export function play2D(o){
   }
   const calcTop=()=>10;
   function fbk(q,x,y,s,flip){if(q.anim){cx.fillStyle='#e0b050';cx.beginPath();cx.arc(x+s/2,y+s*.3,s*.28,0,6.3);cx.fill();cx.fillStyle='#222';cx.font='bold '+(s*.35)+'px system-ui';cx.textAlign='center';cx.fillText((q.name||'?')[0],x+s/2,y+s*.42);}else tile(q.tl.sid,q.tl.idx,x,y,s,flip);}
-  function loop(ts){if(dead)return;const dt=Math.min(.05,(ts-last)/1000||0);last=ts;upd(dt);if(dead)return;draw();raf=requestAnimationFrame(loop);}
+  function loop(ts){
+    if(dead)return;
+    if(last&&ts-last<1000/30){raf=requestAnimationFrame(loop);return;}
+    const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
+    upd(dt);if(dead)return;draw();raf=requestAnimationFrame(loop);
+  }
   // ---- điều khiển ----
   const kd=e=>{if(e.key==='Escape'&&(o.onSnapshot||o.escapeExit)){e.preventDefault();stop();return;}if(e.key==='Shift'&&!e.repeat){toggleMoveMode();e.preventDefault();return;}const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=1;if(k==='+'||k==='='){setZ(zm*1.25);}if(k==='-'||k==='_'){setZ(zm*.8);}if(k==='e'){toggleDoor();}if(k==='c'&&!e.repeat){toggleCrouch();e.preventDefault();}if(/^[1-9]$/.test(k)){attack(+k-1);e.preventDefault();}else if(k===' '||k==='j'){attack();e.preventDefault();}else if(k.startsWith('Arrow'))e.preventDefault();},ku=e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=0;};
   addEventListener('keydown',kd);addEventListener('keyup',ku);
