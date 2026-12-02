@@ -63,7 +63,7 @@ export function drawSummitMarkers(ctx,regions,project,unit=0){
 }
 
 export function elevationWalkZones(pieces,hills=[]){
- const zones=(pieces||[]).filter(piece=>piece.elevation>0||['stair','trail','bridge','ridgeStair'].includes(piece.operation)).map(piece=>piece.loops);
+ const zones=(pieces||[]).filter(piece=>piece.elevation>0||['stair','trail','bridge','ridgeStair'].includes(piece.operation)).map(walkPieceLoops);
  for(const piece of pieces||[]){
   if(!['stair','trail'].includes(piece.operation)||!piece.route)continue;
   const [a,b]=piece.route,dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy)||1;
@@ -71,6 +71,11 @@ export function elevationWalkZones(pieces,hills=[]){
   zones.push([hillCorridor(extended,Math.max(1,+piece.width||3))]);
  }
  return [...zones,...hillSummitZones(hills)];
+}
+
+export function walkPieceLoops(piece){
+ return piece?.route&&['stair','trail','bridge','ridgeStair'].includes(piece.operation)
+  ?[hillCorridor(piece.route,Math.max(1,+piece.width||3))]:piece?.loops||[];
 }
 
 export function elevationWalkMask(pieces,w,h,hills=[]){
@@ -121,7 +126,7 @@ export function elevationAt(pieces,x,y,regions=[]){
  let height=0;
  for(const region of regions)if(pointInRegions([x,y],hillSummitZones([region])))height=Math.max(height,hillHeight(region.height));
  for(const piece of pieces||[]){
-  if(!pointInRegions([x,y],[piece.loops]))continue;
+  if(!pointInRegions([x,y],[walkPieceLoops(piece)]))continue;
   if(piece.route){
    const region=['stair','trail'].includes(piece.operation)?regions.find(h=>h.id===piece.hillId)||regions.find(h=>pointInRegions(piece.route[1],[h.loops])):null;
    if(piece.operation==='stair'||piece.operation==='ridgeStair'){
@@ -149,13 +154,27 @@ export function pickElevatedWalk(screenX,screenY,worldAt,project,unit,pieces=[],
  };
  for(const region of regions)for(const loops of hillSummitZones([region]))check(hillHeight(region.height),loops);
  for(const piece of pieces){
-  if(!piece.loops?.length||!piece.elevation&&!['stair','trail','bridge','ridgeStair'].includes(piece.operation))continue;
+  const loops=walkPieceLoops(piece);
+  if(!loops.length||!piece.elevation&&!['stair','trail','bridge','ridgeStair'].includes(piece.operation))continue;
+  if(piece.route&&['stair','ridgeStair'].includes(piece.operation)){
+   const [a,b]=piece.route,dx=b[0]-a[0],dy=b[1]-a[1],length2=dx*dx+dy*dy||1;
+   const region=piece.operation==='stair'?regions.find(h=>h.id===piece.hillId)||regions.find(h=>pointInRegions(b,[h.loops])):null;
+   const count=stairSteps(piece);
+   for(let i=0;i<count;i++){
+    const height=stairTreadElevation(piece,a[0]+dx*(i+.5)/count,a[1]+dy*(i+.5)/count,region);
+    const q=worldAt(screenX,screenY+height*unit);
+    const t=((q.x-a[0])*dx+(q.y-a[1])*dy)/length2;
+    if(t<i/count-1e-4||t>(i+1)/count+1e-4||!pointInRegions([q.x,q.y],[loops]))continue;
+    choices.push({x:q.x,y:q.y,height});
+   }
+   continue;
+  }
   let height=(+(piece.startElevation||0)+ +(piece.endElevation??piece.elevation??0))/2;
   for(let i=0;i<4;i++){
    const q=worldAt(screenX,screenY+height*unit);
    height=elevationAt([piece],q.x,q.y,regions);
   }
-  check(height,piece.loops);
+  check(height,loops);
  }
  return choices.sort((a,b)=>b.height-a.height)[0]||null;
 }
@@ -163,7 +182,7 @@ export function pickElevatedWalk(screenX,screenY,worldAt,project,unit,pieces=[],
 export function layerAt(pieces,regions,x,y){
  let layer=1;
  for(const region of regions||[])if(pointInRegions([x,y],[region.loops]))layer=Math.max(layer,terrainLayer(region.layer||2));
- for(const piece of pieces||[])if(pointInRegions([x,y],[piece.loops]))layer=Math.max(layer,terrainLayer(piece.layer||1));
+ for(const piece of pieces||[])if(pointInRegions([x,y],[walkPieceLoops(piece)]))layer=Math.max(layer,terrainLayer(piece.layer||1));
  return layer;
 }
 
@@ -523,6 +542,35 @@ export function drawRaisedHills(ctx,regions,project,unit,paths=[]){
    }
    ctx.fillStyle=upperLevel===1?'#768065':'#89937a';ctx.fill('evenodd');
    ctx.strokeStyle=upperLevel===1?'#aab091':'#c5c7a5';ctx.lineWidth=1.2;ctx.stroke();
+  }
+ }
+ ctx.restore();
+}
+
+// Collision preview follows the visible slope facets, rather than their flat
+// footprint below the hill. The same route corridor cuts the visual mesh.
+export function drawRaisedHillCollision(ctx,regions,pieces,project,unit){
+ if(!regions?.length||!unit)return;
+ ctx.save();ctx.fillStyle='rgba(255,40,40,.5)';
+ for(const region of regions){
+  const contours=hillContours(region.loops.map(roundedHillLoop),region.height);
+  const cuts=(pieces||[]).filter(piece=>['stair','trail'].includes(piece.operation)&&piece.route&&(piece.hillId===region.id||!piece.hillId&&pointInRegions(piece.route[1],[region.loops]))).map(piece=>[hillCorridor(piece.route,Math.max(1,+piece.width||3))]);
+  for(let level=0;level<2;level++)for(let ring=0;ring<contours[level].length;ring++){
+   const lower=contours[level][ring],upper=contours[level+1][ring];
+   for(let i=0;i<lower.length;i++){
+    const j=(i+1)%lower.length,quad=[lower[i],lower[j],upper[j],upper[i]];
+    const fragments=cuts.length?polygonClipping.difference([quad],...cuts):[[quad]];
+    ctx.beginPath();
+    for(const polygon of fragments)for(const loop of polygon){
+     for(let k=0;k<loop.length;k++){
+      const point=loop[k],z=bandHeight(point,quad,level===0?0:.48,level===0?.48:1);
+      const [x,y]=project(...point),at=[x,y-hillHeight(region.height)*(z??0)*unit];
+      if(k)ctx.lineTo(...at);else ctx.moveTo(...at);
+     }
+     ctx.closePath();
+    }
+    ctx.fill('evenodd');
+   }
   }
  }
  ctx.restore();
