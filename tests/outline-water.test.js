@@ -133,6 +133,13 @@ test('cầu nối mở lối qua nước và nội suy cao độ theo hai đầu
  assert.equal(walk[2*10+5],1);
  assert.equal(elevationAt([bridge],5,2),7);
  assert.equal(layerAt([bridge],[],5,2),4);
+ const fills=[],ys=[];
+ const ctx={save(){},restore(){},beginPath(){},moveTo(x,y){ys.push(y);},lineTo(x,y){ys.push(y);},closePath(){},fill(){fills.push(this.fillStyle);},stroke(){}};
+ drawElevationPiece(ctx,bridge,(x,y)=>[x,y],2);
+ assert.ok(fills.includes('#403728'),'cầu có dầm chịu lực dưới mặt ván');
+ assert.ok(fills.includes('#684b30'),'cầu có trụ lan can');
+ assert.ok(fills.includes('#b59465'),'cầu có tay vịn liên tục');
+ assert.ok(Math.min(...ys)<-18,'lan can cao hơn mặt cầu');
 });
 
 test('cầu thang khoét hình chiếu của sườn đồi và chạm mặt trên',()=>{
