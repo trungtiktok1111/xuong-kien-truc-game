@@ -41,7 +41,7 @@ export function layerAt(pieces,regions,x,y){
 }
 
 export function upperHillLanding(region,point){
- const top=hillContours(region.loops,region.height)[2];
+ const top=hillContours(region.loops.map(roundedHillLoop),region.height)[2];
  let best=null,distance=Infinity;
  for(const loop of top)for(let i=0;i<loop.length;i++){
   const a=loop[i],b=loop[(i+1)%loop.length],q=[(a[0]+b[0])/2,(a[1]+b[1])/2];
@@ -73,7 +73,9 @@ export function autoHillRoute(regions,point,width=3,bounds=null){
   vx=center[0]-nearest.edge[0];vy=center[1]-nearest.edge[1];
  }
  const length=Math.hypot(vx,vy)||1;vx/=length;vy/=length;
- const distance=Math.max(1.5,Math.min(4,width));
+ // Keep the first tread at the foot of the hill; a long exterior landing
+ // reads as a freestanding plank instead of a stair cut into the slope.
+ const distance=.2;
  let start=[nearest.edge[0]-vx*distance,nearest.edge[1]-vy*distance];
  if(bounds)start=[Math.max(0,Math.min(bounds[0],start[0])),Math.max(0,Math.min(bounds[1],start[1]))];
  if(pointInRegions(start,[region.loops])){
@@ -86,7 +88,7 @@ export function autoHillRoute(regions,point,width=3,bounds=null){
  return {start,end:upperHillLanding(region,point),height:hillHeight(region.height),region};
 }
 
-export function drawElevationPiece(ctx,piece,project,unit){
+export function drawElevationPiece(ctx,piece,project,unit,regions=[]){
  if(!piece?.loops?.length||!unit)return;
  const h=Math.max(0,Math.min(48,+piece.elevation||0))*unit;
  ctx.save();
@@ -94,16 +96,26 @@ export function drawElevationPiece(ctx,piece,project,unit){
   const [a,b]=piece.route,dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
   const width=Math.max(1,Math.min(32,+piece.width||3));
   const nx=-dy/len*width/2,ny=dx/len*width/2,count=piece.operation==='stair'?Math.max(8,Math.ceil(Math.max(len*2,(piece.endElevation||piece.elevation||0)-(piece.startElevation||0)))):Math.max(16,Math.ceil(len*3));
+  const region=['stair','trail'].includes(piece.operation)?regions.find(h=>h.id===piece.hillId)||regions.find(h=>pointInRegions(b,[h.loops])):null;
+  const at=(v,side=0)=>[a[0]+dx*v+nx*side,a[1]+dy*v+ny*side];
+  const contours=region?hillContours(region.loops.map(roundedHillLoop),region.height):null;
+  const altitudeAt=(x,y)=>region?surfaceHeightAtContours(region,contours,x,y)*unit:0;
+  const altitude=v=>region?altitudeAt(...at(v)):(piece.startElevation||0)*unit+((piece.endElevation??piece.elevation??0)-(piece.startElevation||0))*unit*v;
   const corner=(v,side,z)=>{const p=project(a[0]+dx*v+nx*side,a[1]+dy*v+ny*side);return [p[0],p[1]-z];};
   const face=(points,color,edge)=>{ctx.beginPath();ctx.moveTo(...points[0]);for(const point of points.slice(1))ctx.lineTo(...point);ctx.closePath();ctx.fillStyle=color;ctx.fill();if(edge){ctx.strokeStyle=edge;ctx.lineWidth=.8;ctx.stroke();}};
   for(let i=0;i<count;i++){
-   const t=i/count,u=(i+1)/count,from=(piece.startElevation||0)*unit,to=(piece.endElevation??piece.elevation??0)*unit,z0=from+(to-from)*t,z1=from+(to-from)*u;
+   const t=i/count,u=(i+1)/count,z0=altitude(t),z1=altitude(u);
    if(piece.operation==='stair'){
-    // Carved treads are level. The vertical riser belongs to the hillside,
-    // while both exposed edges are the same rock as its cut slope.
+    // The cut walls connect each level stone tread to the original hillside.
+    if(region)for(const side of [-1,1]){
+     const earth0=altitudeAt(...at(t,side)),earth1=altitudeAt(...at(u,side));
+     face([corner(t,side,z1),corner(u,side,z1),corner(u,side,earth1),corner(t,side,earth0)],side<0?'#566149':'#4b5740');
+    }
     face([corner(t,-1,z0),corner(t,1,z0),corner(t,1,z1),corner(t,-1,z1)],'#3d4937');
-    face([corner(t,-1,z0),corner(u,-1,z0),corner(u,-1,z1),corner(t,-1,z1)],'#566149');
-    face([corner(t,1,z0),corner(u,1,z0),corner(u,1,z1),corner(t,1,z1)],'#4b5740');
+    if(!region){
+     face([corner(t,-1,z0),corner(u,-1,z0),corner(u,-1,z1),corner(t,-1,z1)],'#566149');
+     face([corner(t,1,z0),corner(u,1,z0),corner(u,1,z1),corner(t,1,z1)],'#4b5740');
+    }
     face([corner(t,-1,z1),corner(t,1,z1),corner(u,1,z1),corner(u,-1,z1)],i%3?'#7e896a':'#899477','#384535');
    }else{
     const quad=[corner(t,-1,z0),corner(t,1,z0),corner(u,1,z1),corner(u,-1,z1)];
@@ -250,19 +262,48 @@ export function hillContours(loops,height=4){
  }));
 }
 
-export function hillCutPolygon(route,width,height,project,depth=Math.min(height*.16,12)){
+export function hillCorridor(route,width){
  const [a,b]=route,dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy)||1;
- const nx=-dy/length*width*.56,ny=dx/length*width*.56;
- const points=[];
- for(const [p,base] of [[a,0],[b,height]])for(const side of [-1,1])for(const z of [base-depth,base+depth]){
-  const q=project(p[0]+nx*side,p[1]+ny*side);points.push([q[0],q[1]-z]);
+ const nx=-dy/length*width/2,ny=dx/length*width/2;
+ return [[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]];
+}
+
+function barycentric(point,a,b,c){
+ const denominator=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);
+ if(Math.abs(denominator)<1e-9)return null;
+ const u=((b[1]-c[1])*(point[0]-c[0])+(c[0]-b[0])*(point[1]-c[1]))/denominator;
+ const v=((c[1]-a[1])*(point[0]-c[0])+(a[0]-c[0])*(point[1]-c[1]))/denominator;
+ const w=1-u-v;
+ return Math.min(u,v,w)>=-1e-5?[u,v,w]:null;
+}
+
+function bandHeight(point,quad,lower,upper){
+ const [a,b,c,d]=quad;
+ const first=barycentric(point,a,b,c);
+ if(first)return lower*(first[0]+first[1])+upper*first[2];
+ const second=barycentric(point,a,c,d);
+ return second?lower*second[0]+upper*(second[1]+second[2]):null;
+}
+
+export function hillSurfaceHeight(region,x,y){
+ if(!region||!pointInRegions([x,y],[region.loops]))return 0;
+ const contours=hillContours(region.loops.map(roundedHillLoop),region.height);
+ return surfaceHeightAtContours(region,contours,x,y);
+}
+
+function surfaceHeightAtContours(region,contours,x,y){
+ if(!pointInRegions([x,y],[region.loops]))return 0;
+ const levels=[0,.48,1],height=hillHeight(region.height);
+ if(pointInRegions([x,y],[contours[2]]))return height;
+ for(let level=1;level>=0;level--)for(let ring=0;ring<contours[level].length;ring++){
+  const lower=contours[level][ring],upper=contours[level+1][ring];
+  for(let i=0;i<lower.length;i++){
+   const j=(i+1)%lower.length;
+   const z=bandHeight([x,y],[lower[i],lower[j],upper[j],upper[i]],levels[level],levels[level+1]);
+   if(z!==null)return height*z;
+  }
  }
- points.sort((p,q)=>p[0]-q[0]||p[1]-q[1]);
- const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
- const lower=[],upper=[];
- for(const p of points){while(lower.length>1&&cross(lower.at(-2),lower.at(-1),p)<=0)lower.pop();lower.push(p);}
- for(const p of [...points].reverse()){while(upper.length>1&&cross(upper.at(-2),upper.at(-1),p)<=0)upper.pop();upper.push(p);}
- return [...lower.slice(0,-1),...upper.slice(0,-1)];
+ return 0;
 }
 
 export function drawRaisedHills(ctx,regions,project,unit,paths=[]){
@@ -270,18 +311,8 @@ export function drawRaisedHills(ctx,regions,project,unit,paths=[]){
  ctx.save();
  for(const region of regions){
   const contours=hillContours(region.loops.map(roundedHillLoop),region.height),height=hillHeight(region.height)*unit;
-  ctx.save();
   const cuts=paths.filter(p=>['stair','trail'].includes(p.operation)&&p.route&&(p.hillId===region.id||!p.hillId&&pointInRegions(p.route[1],[region.loops])));
-  let excavated=null;
-  if(cuts.length&&ctx.canvas&&ctx.rect&&ctx.clip){
-   ctx.beginPath();ctx.rect(-100000,-100000,200000,200000);
-   const polygons=cuts.map(cut=>[hillCutPolygon(cut.route,+cut.width||3,height,project,unit*2)]);
-   excavated=polygonClipping.union(...polygons);
-   for(const polygon of excavated)for(const ring of polygon){
-    ctx.moveTo(...ring[0]);for(const p of ring.slice(1))ctx.lineTo(...p);ctx.closePath();
-   }
-   ctx.clip('evenodd');
-  }
+  const corridors=cuts.map(cut=>[hillCorridor(cut.route,+cut.width||3)]);
   const elevations=[0,.48,1];
   // An opaque footprint keeps water and the background from showing between slope facets.
   ctx.beginPath();
@@ -298,41 +329,41 @@ export function drawRaisedHills(ctx,regions,project,unit,paths=[]){
     const lower=contours[level][ring],upper=contours[level+1][ring];
     for(let i=0;i<lower.length;i++){
      const j=(i+1)%lower.length;
-     const a=project(...lower[i]),b=project(...lower[j]),c=project(...upper[j]),d=project(...upper[i]);
+     const quad=[lower[i],lower[j],upper[j],upper[i]];
+     const a=project(...quad[0]),b=project(...quad[1]);
      const shade=Math.max(-.12,Math.min(.12,(b[0]-a[0])/(Math.hypot(b[0]-a[0],b[1]-a[1])||1)*.12));
-     faces.push({a,b,c,d,depth:(a[1]+b[1])/2,shade});
+     faces.push({quad,depth:(a[1]+b[1])/2,shade});
     }
    }
    faces.sort((a,b)=>a.depth-b.depth);
-   for(const {a,b,c,d,shade} of faces){
-    ctx.beginPath();ctx.moveTo(a[0],a[1]-height*elevations[level]);
-    ctx.lineTo(b[0],b[1]-height*elevations[level]);
-    ctx.lineTo(c[0],c[1]-height*elevations[level+1]);
-    ctx.lineTo(d[0],d[1]-height*elevations[level+1]);ctx.closePath();
+   for(const {quad,shade} of faces){
+    const fragments=corridors.length?polygonClipping.difference([quad],...corridors):[[quad]];
+    if(!fragments.length)continue;
+    ctx.beginPath();
+    for(const polygon of fragments)for(const loop of polygon){
+     for(let i=0;i<loop.length;i++){
+      const point=loop[i],z=bandHeight(point,quad,elevations[level],elevations[level+1]);
+      const p=project(...point),at=[p[0],p[1]-height*(z??elevations[level])];
+      if(i)ctx.lineTo(...at);else ctx.moveTo(...at);
+     }
+     ctx.closePath();
+    }
     const light=Math.round((level?40:34)+shade*45);
-    ctx.fillStyle=`hsl(73 17% ${light}%)`;ctx.fill();
+    ctx.fillStyle=`hsl(73 17% ${light}%)`;ctx.fill('evenodd');
     ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.8;ctx.stroke();
    }
    const upperLevel=level+1;
    ctx.beginPath();
-   for(const loop of contours[upperLevel]){
-    if(!loop.length)continue;
-    const first=project(...loop[0]);ctx.moveTo(first[0],first[1]-height*elevations[upperLevel]);
-    for(const point of loop.slice(1)){
-     const p=project(...point);ctx.lineTo(p[0],p[1]-height*elevations[upperLevel]);
+   const top=corridors.length?polygonClipping.difference(polygonClipping.xor(...contours[upperLevel].map(loop=>[loop])),...corridors):[contours[upperLevel]];
+   for(const polygon of top)for(const loop of polygon){
+    for(let i=0;i<loop.length;i++){
+     const p=project(...loop[i]),at=[p[0],p[1]-height*elevations[upperLevel]];
+     if(i)ctx.lineTo(...at);else ctx.moveTo(...at);
     }
     ctx.closePath();
    }
    ctx.fillStyle=upperLevel===1?'#768065':'#89937a';ctx.fill('evenodd');
    ctx.strokeStyle=upperLevel===1?'#aab091':'#c5c7a5';ctx.lineWidth=1.2;ctx.stroke();
-  }
-  ctx.restore();
-  if(excavated){
-   ctx.beginPath();
-   for(const polygon of excavated)for(const ring of polygon){
-    ctx.moveTo(...ring[0]);for(const p of ring.slice(1))ctx.lineTo(...p);ctx.closePath();
-   }
-   ctx.fillStyle='#49543f';ctx.fill('evenodd');
   }
  }
  ctx.restore();
