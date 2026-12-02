@@ -22,15 +22,56 @@ export function hillRegionsFromPieces(pieces){
  return pieces.filter(piece=>piece.operation==='hill').map(piece=>({id:piece.id,loops:piece.loops,height:hillHeight(piece.height),layer:terrainLayer(piece.layer||2)}));
 }
 
-export function elevationWalkMask(pieces,w,h){
- return rasterWater((pieces||[]).filter(piece=>piece.elevation>0||['stair','trail','bridge'].includes(piece.operation)).map(piece=>piece.loops),w,h);
+export function hillSummitZones(regions){
+ return (regions||[]).flatMap(region=>{
+  const top=hillContours(region.loops.map(roundedHillLoop),region.height)[2];
+  // At the sharpest mountain setting the top collapses to a point.
+  return top.some(loop=>Math.abs(loop.reduce((area,p,i)=>area+p[0]*loop[(i+1)%loop.length][1]-loop[(i+1)%loop.length][0]*p[1],0))/2>=4)?[top]:[];
+ });
 }
 
-export function elevationAt(pieces,x,y){
+export function hillSummitMarkers(regions){
+ return (regions||[]).map(region=>{
+  const loops=hillContours(region.loops.map(roundedHillLoop),region.height)[2];
+  const outer=loops.reduce((best,loop)=>loop.length>best.length?loop:best,[]);
+  const center=outer.reduce(([x,y],p)=>[x+p[0]/outer.length,y+p[1]/outer.length],[0,0]);
+  const point=pointInRegions(center,[loops])?center:outer[0];
+  return {point,height:hillHeight(region.height),hillId:region.id,walkable:hillSummitZones([region]).length>0};
+ });
+}
+
+export function drawSummitMarkers(ctx,regions,project,unit=0){
+ const markers=hillSummitMarkers(regions);
+ if(!markers.length)return;
+ ctx.save();ctx.lineWidth=2;ctx.font='bold 12px system-ui';
+ for(const {point,height,walkable} of markers){
+  const [x,y0]=project(...point),y=y0-height*unit;
+  ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.fillStyle='#17303bbb';ctx.fill();ctx.strokeStyle='#ffdc66';ctx.stroke();
+  ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fillStyle='#ffdc66';ctx.fill();
+  ctx.fillStyle='#fff1b5';ctx.fillText((walkable?'Đỉnh bằng ':'Đỉnh nhọn ')+height+' ô',x+14,y-9);
+ }
+ ctx.restore();
+}
+
+export function elevationWalkMask(pieces,w,h,hills=[]){
+ return rasterWater([...((pieces||[]).filter(piece=>piece.elevation>0||['stair','trail','bridge','ridgeStair'].includes(piece.operation)).map(piece=>piece.loops)),...hillSummitZones(hills)],w,h);
+}
+
+export function restoreElevationWalkBlocks(blocked,outline,w,h){
+ const result=blocked.slice(),walk=elevationWalkMask(outline?.elevationPieces,w,h,outline?.hillRegions);
+ const terrain=rasterWater([...(outline?.waterZones||[]),...(outline?.hillZones||outline?.hillRegions?.map(region=>region.loops)||[])],w,h);
+ for(let i=0;i<result.length;i++)if(terrain[i]&&walk[i])result[i]=0;
+ return result;
+}
+
+export function elevationAt(pieces,x,y,regions=[]){
  let height=0;
+ for(const region of regions)if(pointInRegions([x,y],hillSummitZones([region])))height=Math.max(height,hillHeight(region.height));
  for(const piece of pieces||[]){
   if(!pointInRegions([x,y],[piece.loops]))continue;
   if(piece.route){
+   const region=['stair','trail'].includes(piece.operation)?regions.find(h=>h.id===piece.hillId)||regions.find(h=>pointInRegions(piece.route[1],[h.loops])):null;
+   if(region){height=Math.max(height,hillSurfaceHeight(region,x,y));continue;}
    const [[ax,ay],[bx,by]]=piece.route,dx=bx-ax,dy=by-ay;
    const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
    const from=piece.startElevation||0,to=piece.endElevation??piece.elevation??0;
@@ -38,6 +79,29 @@ export function elevationAt(pieces,x,y){
   }else height=Math.max(height,piece.elevation);
  }
  return height;
+}
+
+export function pickElevatedWalk(screenX,screenY,worldAt,project,unit,pieces=[],regions=[]){
+ if(!unit)return null;
+ const choices=[];
+ const check=(height,loops)=>{
+  const q=worldAt(screenX,screenY+height*unit);
+  if(!pointInRegions([q.x,q.y],[loops]))return;
+  const [px,py]=project(q.x,q.y);
+  if(Math.hypot(px-screenX,py-height*unit-screenY)>2)return;
+  choices.push({x:q.x,y:q.y,height});
+ };
+ for(const region of regions)for(const loops of hillSummitZones([region]))check(hillHeight(region.height),loops);
+ for(const piece of pieces){
+  if(!piece.loops?.length||!piece.elevation&&!['stair','trail','bridge','ridgeStair'].includes(piece.operation))continue;
+  let height=(+(piece.startElevation||0)+ +(piece.endElevation??piece.elevation??0))/2;
+  for(let i=0;i<4;i++){
+   const q=worldAt(screenX,screenY+height*unit);
+   height=elevationAt([piece],q.x,q.y,regions);
+  }
+  check(height,piece.loops);
+ }
+ return choices.sort((a,b)=>b.height-a.height)[0]||null;
 }
 
 export function layerAt(pieces,regions,x,y){
@@ -53,7 +117,7 @@ export function upperHillLanding(region,point){
  for(const loop of top)for(let i=0;i<loop.length;i++){
   const a=loop[i],b=loop[(i+1)%loop.length],q=[(a[0]+b[0])/2,(a[1]+b[1])/2];
   const center=loop.reduce(([x,y],v)=>[x+v[0]/loop.length,y+v[1]/loop.length],[0,0]);
-  const candidate=[q[0]*.99+center[0]*.01,q[1]*.99+center[1]*.01];
+  const candidate=[q[0]*.88+center[0]*.12,q[1]*.88+center[1]*.12];
   if(!pointInRegions(candidate,[region.loops])||!pointInRegions(candidate,[top]))continue;
   const d=Math.hypot(candidate[0]-point[0],candidate[1]-point[1]);
   if(d<distance){best=candidate;distance=d;}
@@ -99,10 +163,10 @@ export function drawElevationPiece(ctx,piece,project,unit,regions=[]){
  if(!piece?.loops?.length||!unit)return;
  const h=Math.max(0,Math.min(48,+piece.elevation||0))*unit;
  ctx.save();
- if(piece.route&&['stair','trail','bridge'].includes(piece.operation)){
+ if(piece.route&&['stair','trail','bridge','ridgeStair'].includes(piece.operation)){
   const [a,b]=piece.route,dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
   const width=Math.max(1,Math.min(32,+piece.width||3));
-  const nx=-dy/len*width/2,ny=dx/len*width/2,count=piece.operation==='stair'?Math.max(8,Math.ceil(Math.max(len*2,(piece.endElevation||piece.elevation||0)-(piece.startElevation||0)))):Math.max(16,Math.ceil(len*3));
+  const nx=-dy/len*width/2,ny=dx/len*width/2,count=['stair','ridgeStair'].includes(piece.operation)?Math.max(8,Math.ceil(Math.max(len*2,Math.abs((piece.endElevation||piece.elevation||0)-(piece.startElevation||0))))):Math.max(16,Math.ceil(len*3));
   const region=['stair','trail'].includes(piece.operation)?regions.find(h=>h.id===piece.hillId)||regions.find(h=>pointInRegions(b,[h.loops])):null;
   const at=(v,side=0)=>[a[0]+dx*v+nx*side,a[1]+dy*v+ny*side];
   const contours=region?hillContours(region.loops.map(roundedHillLoop),region.height):null;
@@ -141,7 +205,7 @@ export function drawElevationPiece(ctx,piece,project,unit,regions=[]){
   }
   for(let i=0;i<count;i++){
    const t=i/count,u=(i+1)/count,z0=altitude(t),z1=altitude(u);
-   if(piece.operation==='stair'){
+   if(piece.operation==='stair'||piece.operation==='ridgeStair'){
     // The cut walls connect each level stone tread to the original hillside.
     if(region)for(const side of [-1,1]){
      const earth0=altitudeAt(...at(t,side)),earth1=altitudeAt(...at(u,side));
@@ -179,7 +243,8 @@ export function rasterWater(zones,w,h){
 export function collisionOverlayMask(outline,w,h){
  const water=rasterWater(outline?.waterZones,w,h);
  const hills=rasterWater(outline?.hillZones||outline?.hillRegions?.map(region=>region.loops),w,h);
- return water.map((value,i)=>value||hills[i]?1:0);
+ const walk=elevationWalkMask(outline?.elevationPieces,w,h,outline?.hillRegions);
+ return water.map((value,i)=>(value||hills[i])&&!walk[i]?1:0);
 }
 
 export function drawRegionCollision(ctx,zones,project){
@@ -198,15 +263,16 @@ export function drawRegionCollision(ctx,zones,project){
  ctx.restore();
 }
 
-export function drawHillCollision(ctx,zones,elevationPieces,project){
+export function drawHillCollision(ctx,zones,elevationPieces,project,regions=[]){
  if(!zones?.length)return;
- const walk=(elevationPieces||[]).filter(piece=>piece.elevation>0||['stair','trail'].includes(piece.operation));
+ const walk=[...(elevationPieces||[]).filter(piece=>piece.elevation>0||['stair','trail','ridgeStair'].includes(piece.operation)).map(piece=>piece.loops),...hillSummitZones(regions)];
  if(!walk.length){drawRegionCollision(ctx,zones,project);return;}
  ctx.save();ctx.beginPath();
  for(const loops of zones)for(const loop of loops){if(!loop.length)continue;ctx.moveTo(...project(...loop[0]));for(const point of loop.slice(1))ctx.lineTo(...project(...point));ctx.closePath();}
  ctx.clip('evenodd');
  ctx.beginPath();ctx.rect(0,0,ctx.canvas.width,ctx.canvas.height);
- for(const piece of walk)for(const loop of piece.loops){if(!loop.length)continue;ctx.moveTo(...project(...loop[0]));for(const point of loop.slice(1))ctx.lineTo(...project(...point));ctx.closePath();}
+ const merged=polygonClipping.union(...walk.map(loops=>polygonClipping.xor(...loops.map(loop=>[loop]))));
+ for(const polygon of merged)for(const loop of polygon){if(!loop.length)continue;ctx.moveTo(...project(...loop[0]));for(const point of loop.slice(1))ctx.lineTo(...project(...point));ctx.closePath();}
  ctx.clip('evenodd');drawRegionCollision(ctx,zones,project);ctx.restore();
 }
 
