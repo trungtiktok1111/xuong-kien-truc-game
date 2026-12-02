@@ -43,25 +43,63 @@ export function hillSummitMarkers(regions){
 export function drawSummitMarkers(ctx,regions,project,unit=0){
  const markers=hillSummitMarkers(regions);
  if(!markers.length)return;
- ctx.save();ctx.lineWidth=2;ctx.font='bold 12px system-ui';
- for(const {point,height,walkable} of markers){
+ ctx.save();ctx.lineWidth=2.5;ctx.font='bold 12px system-ui';
+ for(const [index,{point,height,walkable}] of markers.entries()){
+  const contours=hillContours(regions[index].loops.map(roundedHillLoop),regions[index].height)[2];
+  ctx.beginPath();
+  for(const loop of contours){
+   for(let i=0;i<loop.length;i++){
+    const [x,y0]=project(...loop[i]),y=y0-height*unit;
+    if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
+   }
+   ctx.closePath();
+  }
+  ctx.fillStyle='rgba(255,220,102,.14)';ctx.fill('evenodd');ctx.strokeStyle='#ffdc66';ctx.stroke();
   const [x,y0]=project(...point),y=y0-height*unit;
-  ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.fillStyle='#17303bbb';ctx.fill();ctx.strokeStyle='#ffdc66';ctx.stroke();
-  ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fillStyle='#ffdc66';ctx.fill();
-  ctx.fillStyle='#fff1b5';ctx.fillText((walkable?'Đỉnh bằng ':'Đỉnh nhọn ')+height+' ô',x+14,y-9);
+  if(!walkable){ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.stroke();}
+  ctx.fillStyle='#fff1b5';ctx.fillText((walkable?'Mặt đỉnh ':'Đỉnh nhọn ')+height+' ô',x+10,y-9);
  }
  ctx.restore();
 }
 
+export function elevationWalkZones(pieces,hills=[]){
+ const zones=(pieces||[]).filter(piece=>piece.elevation>0||['stair','trail','bridge','ridgeStair'].includes(piece.operation)).map(piece=>piece.loops);
+ for(const piece of pieces||[]){
+  if(!['stair','trail'].includes(piece.operation)||!piece.route)continue;
+  const [a,b]=piece.route,dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy)||1;
+  const extended=[[a[0]-dx/length*1.2,a[1]-dy/length*1.2],[b[0]+dx/length*.8,b[1]+dy/length*.8]];
+  zones.push([hillCorridor(extended,Math.max(1,+piece.width||3))]);
+ }
+ return [...zones,...hillSummitZones(hills)];
+}
+
 export function elevationWalkMask(pieces,w,h,hills=[]){
- return rasterWater([...((pieces||[]).filter(piece=>piece.elevation>0||['stair','trail','bridge','ridgeStair'].includes(piece.operation)).map(piece=>piece.loops)),...hillSummitZones(hills)],w,h);
+ return rasterWater(elevationWalkZones(pieces,hills),w,h);
 }
 
 export function restoreElevationWalkBlocks(blocked,outline,w,h){
- const result=blocked.slice(),walk=elevationWalkMask(outline?.elevationPieces,w,h,outline?.hillRegions);
+ const result=blocked.slice();
  const terrain=rasterWater([...(outline?.waterZones||[]),...(outline?.hillZones||outline?.hillRegions?.map(region=>region.loops)||[])],w,h);
- for(let i=0;i<result.length;i++)if(terrain[i]&&walk[i])result[i]=0;
+ // The old tile mask is coarse. The continuous polygon boundary below decides
+ // walkability, while other object collisions remain in their own zones.
+ for(let i=0;i<result.length;i++)if(terrain[i])result[i]=0;
  return result;
+}
+
+export function terrainNavigation(outline){
+ return {terrain:[...(outline?.waterZones||[]),...(outline?.hillZones||outline?.hillRegions?.map(region=>region.loops)||[])],walk:elevationWalkZones(outline?.elevationPieces,outline?.hillRegions)};
+}
+
+export function terrainFootprintFree(outline,x,y,r,navigation=terrainNavigation(outline)){
+ const {terrain,walk}=navigation;
+ if(!terrain.length)return true;
+ const pass=(px,py)=>!pointInRegions([px,py],terrain)||pointInRegions([px,py],walk);
+ if(!pass(x,y))return false;
+ for(let i=0;i<16;i++){
+  const angle=i*Math.PI/8;
+  if(!pass(x+Math.cos(angle)*r,y+Math.sin(angle)*r))return false;
+ }
+ return true;
 }
 
 export function elevationAt(pieces,x,y,regions=[]){
@@ -115,9 +153,11 @@ export function upperHillLanding(region,point){
  const top=hillContours(region.loops.map(roundedHillLoop),region.height)[2];
  let best=null,distance=Infinity;
  for(const loop of top)for(let i=0;i<loop.length;i++){
-  const a=loop[i],b=loop[(i+1)%loop.length],q=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  const a=loop[i],b=loop[(i+1)%loop.length],dx=b[0]-a[0],dy=b[1]-a[1];
+  const t=Math.max(0,Math.min(1,((point[0]-a[0])*dx+(point[1]-a[1])*dy)/(dx*dx+dy*dy||1)));
+  const q=[a[0]+dx*t,a[1]+dy*t];
   const center=loop.reduce(([x,y],v)=>[x+v[0]/loop.length,y+v[1]/loop.length],[0,0]);
-  const candidate=[q[0]*.88+center[0]*.12,q[1]*.88+center[1]*.12];
+  const candidate=[q[0]*.96+center[0]*.04,q[1]*.96+center[1]*.04];
   if(!pointInRegions(candidate,[region.loops])||!pointInRegions(candidate,[top]))continue;
   const d=Math.hypot(candidate[0]-point[0],candidate[1]-point[1]);
   if(d<distance){best=candidate;distance=d;}
@@ -243,8 +283,7 @@ export function rasterWater(zones,w,h){
 export function collisionOverlayMask(outline,w,h){
  const water=rasterWater(outline?.waterZones,w,h);
  const hills=rasterWater(outline?.hillZones||outline?.hillRegions?.map(region=>region.loops),w,h);
- const walk=elevationWalkMask(outline?.elevationPieces,w,h,outline?.hillRegions);
- return water.map((value,i)=>(value||hills[i])&&!walk[i]?1:0);
+ return water.map((value,i)=>value||hills[i]?1:0);
 }
 
 export function drawRegionCollision(ctx,zones,project){
@@ -265,7 +304,7 @@ export function drawRegionCollision(ctx,zones,project){
 
 export function drawHillCollision(ctx,zones,elevationPieces,project,regions=[]){
  if(!zones?.length)return;
- const walk=[...(elevationPieces||[]).filter(piece=>piece.elevation>0||['stair','trail','ridgeStair'].includes(piece.operation)).map(piece=>piece.loops),...hillSummitZones(regions)];
+ const walk=elevationWalkZones(elevationPieces,regions);
  if(!walk.length){drawRegionCollision(ctx,zones,project);return;}
  ctx.save();ctx.beginPath();
  for(const loops of zones)for(const loop of loops){if(!loop.length)continue;ctx.moveTo(...project(...loop[0]));for(const point of loop.slice(1))ctx.lineTo(...project(...point));ctx.closePath();}
