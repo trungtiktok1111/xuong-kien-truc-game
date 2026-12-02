@@ -1,7 +1,7 @@
 import {baseAnchorPicker} from './baseAnchors.js';
 import {directionalPanel} from './directionalPanel.js';
 import {drawSurfaceTerrain,SURFACE_SHEET} from './surfaceContours.js';
-import {waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillHeight,drawOutlineWater,drawOutlineHills,drawSummitMarkers,hillSummitZones,hillSummitMarkers,upperHillLanding,pointInRegions,autoHillRoute,terrainLayer,elevationAt,layerAt,bridgeMaterials} from './outlineWater.js';
+import {waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillHeight,drawOutlineWater,drawOutlineHills,drawSummitMarkers,hillSummitZones,upperHillLanding,pointInRegions,autoHillRoute,terrainLayer,elevationAt,layerAt,bridgeMaterials} from './outlineWater.js';
 import {surfaceLevels,surfaceLevelById,surfacePieces} from './surfaceLibrary.js';
 import {diamondOutline,newSurface,planSurface,surfaceFromLevel,surfaceTypes,surfaceWater} from './surfaceTerrain.js';
 import {WALL_THICKNESS,WALL_MIN_THICKNESS,WALL_MAX_THICKNESS,outlineWallRuns,outlineWallSections} from './wall2d.js';
@@ -665,10 +665,8 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    if(hill){
     if(!hillSummitZones([hill]).length){toast('Đỉnh núi nhọn không có mặt bằng để đứng. Hãy giảm độ cao hoặc tạo sàn trên đỉnh.');return;}
     if(!pointInRegions(p,hillSummitZones([hill]))){p=upperHillLanding(hill,p);}
-    const marker=hillSummitMarkers([hill])[0];
-    if(Math.hypot(p[0]-marker.point[0],p[1]-marker.point[1])<1.5)p=marker.point;
    }
-   if(!placement.start){placement.start=p;draw();toast('Nhấp vòng đỉnh trên đồi thứ hai.');return;}
+   if(!placement.start){placement.start=p;draw();toast('Nhấp vị trí mép mặt đỉnh trên đồi thứ hai.');return;}
    const start=placement.start,shape=atPosition(p);if(!shape.length){toast('Cầu vượt ngoài khung.');return;}
    const endpoint=q=>Math.max(elevationAt(elevated,...q),...hills.filter(h=>pointInRegions(q,[h.loops])).map(h=>h.height),0);
    const startElevation=endpoint(start),endElevation=endpoint(p),layer=Math.max(terrainLayer(layerInput.value),layerAt(elevated,hills,...start),layerAt(elevated,hills,...p));
