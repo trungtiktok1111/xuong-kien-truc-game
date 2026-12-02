@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,drawRaisedHillCollision,drawElevatedReach,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,stairTreadElevation,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,walkPieceLoops,walkApproachLoops,hillCorridor,hillSurfaceHeight,hillSummitZones,hillSummitMarkers,drawSummitMarkers,upperHillLanding,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk,bridgeMaterials} from '../src/outlineWater.js';
+import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,drawRaisedHillCollision,drawElevatedReach,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,elevationStepAllowed,stairTreadElevation,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,walkPieceLoops,walkApproachLoops,hillCorridor,hillSurfaceHeight,hillSummitZones,hillSummitMarkers,drawSummitMarkers,upperHillLanding,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk,bridgeMaterials} from '../src/outlineWater.js';
 import {rasterOutline,mapCollision} from '../src/mapCollision.js';
 
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
@@ -213,6 +213,22 @@ test('bản đồ lưu hình mẫu lệch tuyến vẫn đi và đứng đúng t
  const [sx,sy]=project(...middle),height=elevationAt([stair],...middle,[hill]);
  const picked=pickElevatedWalk(sx,sy-height*3,worldAt,project,3,[stair],[hill]);
  assert.ok(picked&&Math.hypot(picked.x-middle[0],picked.y-middle[1])<1,'nhấp lên bậc chọn tọa độ trên thang');
+ for(let i=1;i<40;i++){
+  const t=(i+.35)/40,point=stair.route[0].map((v,j)=>v+(stair.route[1][j]-v)*t);
+  const z=elevationAt([stair],...point,[hill]),[px,py]=project(...point);
+  const target=pickElevatedWalk(px,py-z*3,worldAt,project,3,[stair],[hill]);
+  assert.ok(target&&Math.hypot(target.x-point[0],target.y-point[1])<.45,'nhấp đúng bậc '+i);
+  assert.equal(terrainFootprintFree(outline,target.x,target.y,.28),true,'đi được ở bậc '+i);
+ }
+ for(let i=0;i<39;i++){
+  const a=(i+.35)/40,b=(i+1.35)/40;
+  const from=stair.route[0].map((v,j)=>v+(stair.route[1][j]-v)*a),to=stair.route[0].map((v,j)=>v+(stair.route[1][j]-v)*b);
+  assert.equal(elevationStepAllowed([stair],[hill],...from,...to),true,'bậc liên tục '+i);
+ }
+ const top=hillSummitMarkers([hill])[0].point;
+ assert.equal(elevationStepAllowed([stair],[hill],top[0],top[1],top[0]+.08,top[1]),true,'mặt đỉnh đi ngang được');
+ const side=[middle[0]+2,middle[1]];
+ if(!pointInRegions(side,[walkPieceLoops(stair)]))assert.equal(elevationStepAllowed([stair],[hill],...side,...middle),false,'không bước ngang từ sườn lên thang ở giữa đồi');
  let raised=false;
  const ctx={save(){},restore(){},beginPath(){},moveTo(x,y){if(y<0)raised=true;},lineTo(x,y){if(y<0)raised=true;},closePath(){},fill(){}};
  drawRaisedHillCollision(ctx,[hill],[stair],(x,y)=>[x,y],2);
