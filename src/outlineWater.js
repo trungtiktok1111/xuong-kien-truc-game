@@ -11,6 +11,13 @@ export function hillZonesFromPieces(pieces){
 
 export const hillHeight=value=>Math.max(1,Math.min(48,Number(value)||4));
 export const terrainLayer=value=>Math.max(1,Math.min(64,Math.round(Number(value)||1)));
+export const bridgeMaterials=[['wood','Gỗ'],['stone','Đá'],['bamboo','Tre'],['iron','Sắt']];
+const bridgePalette={
+ wood:{deck:'#b58b58',alternate:'#a77c4b',edge:'#63462c',beam:'#553a25',deep:'#403728',side:'#745338',post:'#684b30',cap:'#b59465'},
+ stone:{deck:'#a9a59a',alternate:'#969489',edge:'#696a62',beam:'#666b66',deep:'#4a504e',side:'#82877f',post:'#71776f',cap:'#c6c5b7'},
+ bamboo:{deck:'#c3b77b',alternate:'#a9a168',edge:'#6e6745',beam:'#696747',deep:'#424733',side:'#86855c',post:'#74764e',cap:'#d6c78e'},
+ iron:{deck:'#7f9196',alternate:'#6b8088',edge:'#34454c',beam:'#37474e',deep:'#29373c',side:'#526b72',post:'#41575f',cap:'#a1b6ba'}
+};
 export function hillRegionsFromPieces(pieces){
  return pieces.filter(piece=>piece.operation==='hill').map(piece=>({id:piece.id,loops:piece.loops,height:hillHeight(piece.height),layer:terrainLayer(piece.layer||2)}));
 }
@@ -104,28 +111,30 @@ export function drawElevationPiece(ctx,piece,project,unit,regions=[]){
   const corner=(v,side,z)=>{const p=project(a[0]+dx*v+nx*side,a[1]+dy*v+ny*side);return [p[0],p[1]-z];};
   const face=(points,color,edge)=>{ctx.beginPath();ctx.moveTo(...points[0]);for(const point of points.slice(1))ctx.lineTo(...point);ctx.closePath();ctx.fillStyle=color;ctx.fill();if(edge){ctx.strokeStyle=edge;ctx.lineWidth=.8;ctx.stroke();}};
   if(piece.operation==='bridge'){
-   const deck=v=>altitude(v),thickness=Math.max(3,unit*.32),rail=Math.max(12,unit*2.2);
+   const deck=v=>altitude(v),thickness=Math.max(3,unit*.32),rail=Math.max(18,unit*3.2);
+   const material=bridgePalette[piece.material]||bridgePalette.wood;
    const panels=Math.max(6,Math.ceil(len/3)),posts=Math.max(2,Math.ceil(len/5));
    // A continuous load-bearing deck, two longitudinal girders and end abutments.
    for(const side of [-1,1]){
-    face([corner(0,side,deck(0)),corner(1,side,deck(1)),corner(1,side,deck(1)-thickness),corner(0,side,deck(0)-thickness)],side<0?'#644529':'#553a25','#30281d');
-    face([corner(0,side*.78,deck(0)-thickness),corner(1,side*.78,deck(1)-thickness),corner(1,side*.78,deck(1)-thickness*1.55),corner(0,side*.78,deck(0)-thickness*1.55)],'#403728');
+    face([corner(0,side,deck(0)),corner(1,side,deck(1)),corner(1,side,deck(1)-thickness),corner(0,side,deck(0)-thickness)],material.beam,material.edge);
+    face([corner(0,side*.78,deck(0)-thickness),corner(1,side*.78,deck(1)-thickness),corner(1,side*.78,deck(1)-thickness*1.55),corner(0,side*.78,deck(0)-thickness*1.55)],material.deep);
    }
-   for(const v of [0,1])face([corner(v,-1,deck(v)),corner(v,1,deck(v)),corner(v,1,deck(v)-thickness*1.5),corner(v,-1,deck(v)-thickness*1.5)],'#807052','#403224');
+   for(const v of [0,1])face([corner(v,-1,deck(v)),corner(v,1,deck(v)),corner(v,1,deck(v)-thickness*1.5),corner(v,-1,deck(v)-thickness*1.5)],material.side,material.edge);
    // Closely joined planks remain one walkable surface across the whole span.
    for(let i=0;i<panels;i++){
     const t=i/panels,u=(i+1)/panels;
-    face([corner(t,-1,deck(t)),corner(t,1,deck(t)),corner(u,1,deck(u)),corner(u,-1,deck(u))],i%2?'#a77c4b':'#b58b58','#63462c');
+    face([corner(t,-1,deck(t)),corner(t,1,deck(t)),corner(u,1,deck(u)),corner(u,-1,deck(u))],i%2?material.alternate:material.deck,material.edge);
    }
-   // Posts and handrails belong to the bridge rather than separate placed objects.
+   // Continuous, opaque side parapets remain readable at the normal game zoom.
    for(const side of [-1,1]){
+    face([corner(0,side,deck(0)),corner(1,side,deck(1)),corner(1,side,deck(1)+rail*.72),corner(0,side,deck(0)+rail*.72)],material.side,material.edge);
     for(let i=0;i<=posts;i++){
      const v=i/posts,z=deck(v),w=Math.min(.13,1/posts/4);
-     face([corner(Math.max(0,v-w),side,z),corner(Math.min(1,v+w),side,z),corner(Math.min(1,v+w),side,z+rail),corner(Math.max(0,v-w),side,z+rail)],'#684b30','#342c21');
+     face([corner(Math.max(0,v-w),side,z),corner(Math.min(1,v+w),side,z),corner(Math.min(1,v+w),side,z+rail),corner(Math.max(0,v-w),side,z+rail)],material.post,material.edge);
     }
     for(const fraction of [.55,1]){
      const z0=deck(0)+rail*fraction,z1=deck(1)+rail*fraction;
-     face([corner(0,side,z0),corner(1,side,z1),corner(1,side,z1+Math.max(2,unit*.12)),corner(0,side,z0+Math.max(2,unit*.12))],fraction===1?'#b59465':'#84613d','#443322');
+     face([corner(0,side,z0),corner(1,side,z1),corner(1,side,z1+Math.max(2,unit*.12)),corner(0,side,z0+Math.max(2,unit*.12))],fraction===1?material.cap:material.beam,material.edge);
     }
    }
    ctx.restore();return;
