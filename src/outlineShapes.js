@@ -1,5 +1,36 @@
 import clipping from 'polygon-clipping';
 
+// Grow only the side of a placed shape facing the pointer. The opposite side
+// and the pointer-down anchor stay fixed; holes use the same transform.
+export function stretchOutline(shape,anchor,delta,width,height){
+ if(!shape?.length)return [];
+ const points=shape.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+ const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+ const dx=Math.max(-minX,Math.min(width-maxX,delta[0]));
+ const dy=Math.max(-minY,Math.min(height-maxY,delta[1]));
+ const stretch=(v,a,d,min,max)=>{
+  if(d>0&&v>a)return v+d*(v-a)/(max-a||1);
+  if(d<0&&v<a)return v+d*(a-v)/(a-min||1);
+  return v;
+ };
+ return shape.map(loop=>loop.map(([x,y])=>[
+  stretch(x,anchor[0],dx,minX,maxX),stretch(y,anchor[1],dy,minY,maxY)]));
+}
+
+export function unstretchPoint(point,original,stretched,anchor){
+ const bounds=shape=>{
+  const p=shape.flat();return [Math.min(...p.map(v=>v[0])),Math.min(...p.map(v=>v[1])),
+   Math.max(...p.map(v=>v[0])),Math.max(...p.map(v=>v[1]))];
+ };
+ const a=bounds(original),b=bounds(stretched);
+ return point.map((v,i)=>{
+  const center=anchor[i],lo=i,hi=i+2;
+  if(b[hi]>a[hi]&&v>center)return center+(v-center)*(a[hi]-center)/(b[hi]-center||1);
+  if(b[lo]<a[lo]&&v<center)return center+(v-center)*(center-a[lo])/(center-b[lo]||1);
+  return v;
+ });
+}
+
 export function ellipseLoop(cx,cy,rx,ry){
  return Array.from({length:64},(_,i)=>{
   const angle=i*Math.PI/32;
