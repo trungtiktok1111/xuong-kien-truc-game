@@ -78,6 +78,12 @@ export function walkPieceLoops(piece){
   ?[hillCorridor(piece.route,Math.max(1,+piece.width||3))]:piece?.loops||[];
 }
 
+export function walkApproachLoops(piece){
+ if(!piece?.route||!['stair','trail'].includes(piece.operation))return walkPieceLoops(piece);
+ const [a,b]=piece.route,dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
+ return [hillCorridor([[a[0]-dx/len,a[1]-dy/len],b],Math.max(1,+piece.width||3))];
+}
+
 export function elevationWalkMask(pieces,w,h,hills=[]){
  return rasterWater(elevationWalkZones(pieces,hills),w,h);
 }
@@ -182,7 +188,9 @@ export function pickElevatedWalk(screenX,screenY,worldAt,project,unit,pieces=[],
 export function layerAt(pieces,regions,x,y){
  let layer=1;
  for(const region of regions||[])if(pointInRegions([x,y],[region.loops]))layer=Math.max(layer,terrainLayer(region.layer||2));
- for(const piece of pieces||[])if(pointInRegions([x,y],[walkPieceLoops(piece)]))layer=Math.max(layer,terrainLayer(piece.layer||1));
+ for(const piece of pieces||[]){
+  if(pointInRegions([x,y],[walkApproachLoops(piece)]))layer=Math.max(layer,terrainLayer(piece.layer||1));
+ }
  return layer;
 }
 
@@ -571,6 +579,32 @@ export function drawRaisedHillCollision(ctx,regions,pieces,project,unit){
     }
     ctx.fill('evenodd');
    }
+  }
+ }
+ ctx.restore();
+}
+
+export function drawElevatedReach(ctx,pieces,regions,reachable,project,unit){
+ if(!unit)return;
+ ctx.save();ctx.fillStyle='rgba(60,220,110,.45)';
+ const face=points=>{ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();ctx.fill();};
+ for(const region of regions||[]){
+  const loops=hillSummitZones([region])[0];if(!loops?.length)continue;
+  const marker=hillSummitMarkers([region])[0];
+  if(!reachable(...marker.point))continue;
+  ctx.beginPath();for(const loop of loops){loop.forEach((point,i)=>{const [x,y]=project(...point),p=[x,y-hillHeight(region.height)*unit];i?ctx.lineTo(...p):ctx.moveTo(...p);});ctx.closePath();}ctx.fill('evenodd');
+ }
+ for(const piece of pieces||[]){
+  if(!piece.route||!['stair','trail','bridge','ridgeStair'].includes(piece.operation))continue;
+  const [a,b]=piece.route,dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,width=Math.max(1,+piece.width||3),nx=-dy/len*width*.43,ny=dx/len*width*.43;
+  const count=['stair','ridgeStair'].includes(piece.operation)?stairSteps(piece):Math.max(8,Math.ceil(len*2));
+  const region=['stair','trail'].includes(piece.operation)?regions.find(h=>h.id===piece.hillId)||regions.find(h=>pointInRegions(b,[h.loops])):null;
+  for(let i=0;i<count;i++){
+   const t=i/count,u=(i+1)/count,m=(t+u)/2,x=a[0]+dx*m,y=a[1]+dy*m;
+   if(!reachable(x,y))continue;
+   const height=piece.operation==='stair'||piece.operation==='ridgeStair'?stairTreadElevation(piece,x,y,region):elevationAt([piece],x,y,regions);
+   const corner=(v,side)=>{const p=project(a[0]+dx*v+nx*side,a[1]+dy*v+ny*side);return [p[0],p[1]-height*unit];};
+   face([corner(t,-1),corner(t,1),corner(u,1),corner(u,-1)]);
   }
  }
  ctx.restore();
