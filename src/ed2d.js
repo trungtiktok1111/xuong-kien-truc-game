@@ -221,7 +221,7 @@ export function init2D(root,A){
     items.sort((a,b)=>(a.hill?.layer||a.elevated?.layer||1)-(b.hill?.layer||b.elevated?.layer||1)||a.k-b.k);isoHB=[];const COV=[],roofs=[];const cur=tool==='obj'||tool==='zone';
     for(const it of items){
       if(it.hill){drawRaisedHills(cx,[it.hill],g2s,S*.44,M.cfg.outline?.elevationPieces||[]);continue;}
-      if(it.elevated){drawElevationPiece(cx,it.elevated,g2s,S*.44);continue;}
+      if(it.elevated){drawElevationPiece(cx,it.elevated,g2s,S*.44,raisedHills);continue;}
       if(it.wall){stoneWall(cx,it.wall,g2s,S,w,h,it.geometry||geo,wallImage,sheets);continue;}
       if(it.g){const g=it.g,k2=sc*.95/B.CQ,wp=AG?g.c.width*2*S/B.CQ:g.c.width*k2,hp=AG?g.c.height*2*S*ANG_R/B.CQ:g.c.height*k2,p=g2s(g.xc,g.yb);cx.imageSmoothingEnabled=true;cx.drawImage(g.c,p[0]-wp/2,p[1]-hp,wp,hp);cx.imageSmoothingEnabled=false;continue;}
       const e=it.e,sel=e.id===selId;
