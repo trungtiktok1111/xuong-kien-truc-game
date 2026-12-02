@@ -148,6 +148,14 @@ export function elevationAt(pieces,x,y,regions=[]){
  return height;
 }
 
+export function elevationStepAllowed(pieces,regions,fromX,fromY,toX,toY){
+ const from=elevationAt(pieces,fromX,fromY,regions),to=elevationAt(pieces,toX,toY,regions);
+ if(Math.abs(to-from)<=1.5)return true;
+ // Steep but genuine stair risers are traversable along the same stair mesh.
+ return (pieces||[]).some(piece=>['stair','ridgeStair'].includes(piece.operation)&&piece.route&&
+  pointInRegions([fromX,fromY],[walkPieceLoops(piece)])&&pointInRegions([toX,toY],[walkPieceLoops(piece)]));
+}
+
 export function pickElevatedWalk(screenX,screenY,worldAt,project,unit,pieces=[],regions=[]){
  if(!unit)return null;
  const choices=[];
