@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,hillCutPolygon} from '../src/outlineWater.js';
+import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,hillCorridor,hillSurfaceHeight} from '../src/outlineWater.js';
 import {rasterOutline} from '../src/mapCollision.js';
 
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
@@ -141,12 +141,15 @@ test('cầu thang khoét hình chiếu của sườn đồi và chạm mặt tr�
  const stair={operation:'stair',hillId:hill.id,route:[route.start,route.end],width:2,loops:[rect(0,8,6,12)],elevation:10};
  let cuts=0,high=Infinity;
  const fills=[];
- const ctx={canvas:{width:400,height:400},save(){},restore(){},beginPath(){},rect(){},moveTo(x,y){high=Math.min(high,y);},lineTo(x,y){high=Math.min(high,y);},closePath(){},clip(rule){if(rule==='evenodd')cuts++;},fill(){fills.push(this.fillStyle);},stroke(){}};
+ const ctx={canvas:{width:400,height:400},save(){},restore(){},beginPath(){},rect(){},moveTo(x,y){high=Math.min(high,y);},lineTo(x,y){high=Math.min(high,y);},closePath(){},clip(){cuts++;},fill(){fills.push(this.fillStyle);},stroke(){}};
  drawRaisedHills(ctx,[hill],(x,y)=>[x,y],2,[stair]);
- assert.equal(cuts,1);
- assert.ok(fills.includes('#49543f'),'vết đục có đá nền thay vì hở tới nước hoặc nền bên dưới');
+ assert.equal(cuts,0,'các mặt núi được cắt hình học, không che bằng mặt nạ màn hình');
+ assert.ok(fills.includes('#4d563c'),'chân núi vẫn có vật liệu đá bên dưới bậc');
  assert.ok(high<0);
  assert.equal(pointInRegions(route.end,[hillContours(hill.loops,hill.height)[2]]),true);
+ assert.equal(hillSurfaceHeight(hill,...route.end),hill.height,'đầu trên chạm mặt cao nhất');
+ assert.equal(hillSurfaceHeight(hill,...route.start),0,'đầu dưới chạm nền');
+ assert.equal(hillCorridor(stair.route,stair.width).length,4);
 });
 
 test('bậc được đục ngang bằng vào núi, không còn là tấm dốc nghiêng',()=>{
@@ -158,7 +161,5 @@ test('bậc được đục ngang bằng vào núi, không còn là tấm dốc 
  assert.equal(treads.length,20);
  for(const tread of treads)assert.equal(new Set(tread.points.map(point=>point[1])).size,1,'mỗi mặt bậc phải nằm ngang');
  assert.equal(treads.at(-1).points[0][1],-10,'bậc cuối ngang với đỉnh núi');
- const cut=hillCutPolygon(stair.route,2,10,(x,y)=>[x,y]);
- assert.ok(Math.min(...cut.map(p=>p[1]))<=-9,'vết khoét phủ tới đỉnh');
- assert.ok(Math.max(...cut.map(p=>p[1]))>=3,'vết khoét phủ tới chân núi');
+ assert.deepEqual(hillCorridor(stair.route,2),[[0,3],[10,3],[10,1],[0,1]]);
 });
