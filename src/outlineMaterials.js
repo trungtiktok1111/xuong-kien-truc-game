@@ -40,7 +40,8 @@ export function placeOutlineTiles(cells,loops,transform,w,h,remap){
  const {x:ox,y:oy,dx,dy,c,s}=transform;
  const out=[];
  for(const {x,y,on} of outlineCells(loops,w,h)){
-  const a=x+.5-ox-dx,b=y+.5-oy-dy;
+  const [px,py]=transform.inverse?transform.inverse(x+.5,y+.5):[x+.5,y+.5];
+  const a=px-ox-dx,b=py-oy-dy;
   const u=Math.floor(ox+c*a+s*b),v=Math.floor(oy-s*a+c*b);
   if(u<0||v<0||u>=STRIDE)continue;
   const cell=cells.get(key(u,v));
