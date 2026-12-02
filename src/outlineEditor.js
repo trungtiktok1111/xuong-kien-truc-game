@@ -11,7 +11,7 @@ import {levelLibrary,fullTunnelHall} from './outlineLevels.js';
 import {play2D} from './play2d.js';
 import {play3D} from './play3d.js';
 import {fitGate3D,inOutline} from './outline3d.js';
-import {combineOutline,ellipseLoop,fitShape,outlineShapes,rectangleLoop,cropOutline,moveOutline,corridorLoop,relatedLoops} from './outlineShapes.js';
+import {combineOutline,ellipseLoop,fitShape,outlineShapes,rectangleLoop,cropOutline,moveOutline,corridorLoop,relatedLoops,stretchOutline,unstretchPoint} from './outlineShapes.js';
 import {guideBox,appGuides} from './editorHelp.js';
 import {el,toast,yes,ask,idbGet,idbSet,idbDel} from './util.js';
 import {listOutlinePresets,loadOutlinePreset,saveOutlinePreset,deleteOutlinePreset} from './outlinePresets.js';
@@ -439,8 +439,14 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   if(selection){
    c.save();c.setLineDash([5,3]);ghost([rectangleLoop(...selection)],'#6cb2de25');c.restore();
   }
-  const preview=placement&&atPosition(previewAt||[W/2,H/2]);
+  const preview=drag?.placement?placementDragShape(drag):placement&&atPosition(previewAt||[W/2,H/2]);
   if(previewAt&&preview?.length)ghost(preview);
+  if(drag?.placement&&preview?.length){
+   const pts=preview.flat(),xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]);
+   c.save();c.fillStyle='#ffe7a7';c.font='bold 12px system-ui';c.textAlign='left';
+   c.fillText((Math.max(...xs)-Math.min(...xs)).toFixed(1)+' × '+(Math.max(...ys)-Math.min(...ys)).toFixed(1)+' ô',xp(drag.start[0])+12,yp(drag.start[1])-12);
+   c.beginPath();c.arc(xp(drag.start[0]),yp(drag.start[1]),4,0,Math.PI*2);c.fill();c.restore();
+  }
   if(pending.length){
    if(mode==='polygon'){
     c.beginPath();points(pending);c.strokeStyle='#e9b865';c.stroke();
@@ -606,7 +612,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   select('select');placement={name:shape.name,template:shape};refreshPreview();
  }
  const rampWidth=()=>Math.max(1,Math.min(16,+customShapeSize.value||+width.value||3));
- function atPosition(p,withTiles=false){
+ function atPosition(p,withTiles=false,stretchDrag=null){
   const m=placement;
   if(!m)return [];
   if(m.bridge&&m.start)return cropOutline([corridorLoop(m.start,p,rampWidth()/2)],[0,0],[W,H]);
@@ -633,14 +639,16 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    if(!m.template||size>=1)return [];
    shape=shape.map(loop=>loop.map(([x,y])=>[x*ratio,y*ratio]));
   }
-  if(m.template)return moveOutline(shape,p[0]-origin[0],p[1]-origin[1],W,H);
+  if(m.template){const placed=moveOutline(shape,p[0]-origin[0],p[1]-origin[1],W,H);
+   return stretchDrag?placementDragShape(stretchDrag):placed;}
   const canSnapX=Math.ceil(-Math.min(...xs))<=Math.floor(W-Math.max(...xs));
   const canSnapY=Math.ceil(-Math.min(...ys))<=Math.floor(H-Math.max(...ys));
   const offset=(p,min,max,size,snap)=>snap?Math.max(Math.ceil(-min),Math.min(Math.floor(size-max),Math.round(p))):Math.max(-min,Math.min(size-max,p));
   const dx=offset(p[0]-origin[0],Math.min(...xs),Math.max(...xs),W,canSnapX);
   const dy=offset(p[1]-origin[1],Math.min(...ys),Math.max(...ys),H,canSnapY);
   const placed=shape.map(loop=>loop.map(([x,y])=>[x+dx,y+dy]));
-  if(!withTiles)return placed;
+  const output=stretchDrag?placementDragShape(stretchDrag):placed;
+  if(!withTiles)return output;
   if(is3D)return [];
   const target=editor.sheets();
   const ids=new Map();
@@ -655,9 +663,17 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    }
    return ids.get(sid)*32768+(value-1)%32768+1;
   };
-  return placeOutlineTiles(m.cells,placed,{x:origin[0],y:origin[1],dx,dy,c,s},W,H,remap);
+  return placeOutlineTiles(m.cells,output,{x:origin[0],y:origin[1],dx,dy,c,s,
+   ...(stretchDrag?{inverse:(x,y)=>unstretchPoint([x,y],placed,output,stretchDrag.start)}:{})},W,H,remap);
  }
- function commitPlacement(p){
+ function placementDragShape(d){
+  const dx=d.pointer[0]-d.start[0],dy=d.pointer[1]-d.start[1];
+  if(!d.axis)return d.shape;
+  const first=d.axis==='x'?Math.abs(dx)>.45?dx:0:Math.abs(dy)>.45?dy:0;
+  const second=d.axis==='x'?Math.abs(dy)>.7?dy:0:Math.abs(dx)>.7?dx:0;
+  return stretchOutline(d.shape,d.start,d.axis==='x'?[first,second]:[second,first],W,H);
+ }
+ function commitPlacement(p,placedShape=null,stretchDrag=null){
   if(placement?.bridge){
    const hills=hillRegionsFromPieces(pieces),elevated=pieces.filter(piece=>['stack','stair','trail','bridge','ridgeStair'].includes(piece.operation));
    const hill=hills.find(region=>pointInRegions(p,[region.loops]));
@@ -685,10 +701,10 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    add(shape,choice,false,[],name,[route.start,route.end],{hillId:route.region.id,layer:+layerInput.value,startElevation:0,endElevation:route.height});
    select('select');return;
   }
-  const shape=atPosition(p);if(!shape.length){toast('Hình vượt lưới ở góc này. Hãy đổi góc, đổi cỡ hoặc mở rộng lưới.');return;}
+  const shape=placedShape||atPosition(p);if(!shape.length){toast('Hình vượt lưới ở góc này. Hãy đổi góc, đổi cỡ hoặc mở rộng lưới.');return;}
   try{
   const choice=placement.template||['water','hill','stair','trail','bridge','ridgeStair','stack'].includes(operation.value)?operation.value:'add';
-   const stamp=['water','hill'].includes(choice)||placement.template?[]:atPosition(p,true);
+   const stamp=['water','hill'].includes(choice)||placement.template?[]:atPosition(p,true,stretchDrag);
    add(shape,choice,!placement.template,stamp,placement.name);
   }catch(e){toast(e.message);}
  }
@@ -801,7 +817,11 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    if(mode==='water-polygon'){pending.push(p);draw();return;}
    drag={start:p,surface:true};pending=[p,p];canvas.setPointerCapture?.(e.pointerId);draw();return;
   }
-  if(placement){commitPlacement(p);return;}
+  if(placement){
+   if(placement.bridge||placement.autoHill){commitPlacement(p);return;}
+   drag={placement:true,start:p,pointer:p,shape:atPosition(p),axis:null};
+   previewAt=p;canvas.setPointerCapture?.(e.pointerId);draw();return;
+  }
   if(mode==='polygon'){pending.push(p);draw();return;}
   if(mode==='wall'){chooseWallSelection(p);draw();return;}
   if(mode==='scan'){drag={start:p,scan:true};selection=[p,p];}
@@ -830,6 +850,12 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   }
   const p=point(e);
   if(drag?.surface){pending=[drag.start,p];draw();return;}
+  if(drag?.placement){
+   drag.pointer=p;
+   if(!drag.axis&&Math.hypot(p[0]-drag.start[0],p[1]-drag.start[1])>.45)
+    drag.axis=Math.abs(p[0]-drag.start[0])>=Math.abs(p[1]-drag.start[1])?'x':'y';
+   previewAt=drag.start;draw();return;
+  }
   if(placement){previewAt=p;draw();return;}
   if(!drag){draw();return;}
   if(drag.scan){selection=[drag.start,p];draw();return;}
@@ -866,6 +892,12 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
   if(pan){pan=null;return;}
   const p=point(e),d=drag;drag=null;
   if(!d)return;
+  if(d.placement){
+   if(!d.axis&&Math.hypot(p[0]-d.start[0],p[1]-d.start[1])>.45)
+    d.axis=Math.abs(p[0]-d.start[0])>=Math.abs(p[1]-d.start[1])?'x':'y';
+   const shape=placementDragShape({...d,pointer:p});
+   previewAt=null;commitPlacement(d.start,d.axis?shape:null,d.axis?{...d,pointer:p}:null);return;
+  }
   if(d.surface){
    pending=[];
    const [x,y]=d.start,[u,v]=p;
@@ -891,7 +923,7 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    add(mode==='corridor'?cropOutline([loop],[0,0],[W,H]):[loop],ramp?operation.value:mode==='corridor'?'add':operation.value,false,[],null,ramp?[d.start,p]:null);
   }else draw();
  };
- canvas.onpointerleave=()=>{planPointer=null;cursor=null;gatePreview=null;if(placement)previewAt=null;draw();};
+ canvas.onpointerleave=()=>{planPointer=null;cursor=null;gatePreview=null;if(placement&&!drag?.placement)previewAt=null;draw();};
  canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.25:.8,...screen(e));if(placement)previewAt=point(e);draw();};
  canvas.onpointercancel=()=>{pan=null;if(drag?.snapshot){({loops,base:baseLoops,pieces}=drag.snapshot);}drag=null;pending=[];draw();};
  box.onkeydown=e=>{
