@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,drawRaisedHillCollision,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,stairTreadElevation,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,walkPieceLoops,hillCorridor,hillSurfaceHeight,hillSummitZones,hillSummitMarkers,drawSummitMarkers,upperHillLanding,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk,bridgeMaterials} from '../src/outlineWater.js';
+import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,drawRaisedHillCollision,drawElevatedReach,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,stairTreadElevation,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,walkPieceLoops,walkApproachLoops,hillCorridor,hillSurfaceHeight,hillSummitZones,hillSummitMarkers,drawSummitMarkers,upperHillLanding,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk,bridgeMaterials} from '../src/outlineWater.js';
 import {rasterOutline,mapCollision} from '../src/mapCollision.js';
 
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
@@ -205,6 +205,9 @@ test('bản đồ lưu hình mẫu lệch tuyến vẫn đi và đứng đúng t
  assert.equal(terrainFootprintFree(outline,...middle,.28),true);
  assert.ok(elevationAt([stair],...middle,[hill])>0,'chân nhân vật nằm trên mặt bậc');
  assert.equal(layerAt([stair],[hill],...middle),2);
+ const approach=[route.start[0]+(route.start[0]-route.end[0])*.05,route.start[1]+(route.start[1]-route.end[1])*.05];
+ assert.ok(pointInRegions(approach,[walkApproachLoops(stair)]));
+ assert.equal(layerAt([stair],[hill],...approach),2,'người ở chân bậc được vẽ trước cầu thang');
  assert.equal(terrainFootprintFree(outline,6,14,.28),false,'sườn núi ngoài tuyến bị chặn');
  const project=(x,y)=>[300+(x-y)*8,100+(x+y)*4],worldAt=(sx,sy)=>{const a=(sx-300)/8,b=(sy-100)/4;return {x:(a+b)/2,y:(b-a)/2};};
  const [sx,sy]=project(...middle),height=elevationAt([stair],...middle,[hill]);
@@ -214,6 +217,10 @@ test('bản đồ lưu hình mẫu lệch tuyến vẫn đi và đứng đúng t
  const ctx={save(){},restore(){},beginPath(){},moveTo(x,y){if(y<0)raised=true;},lineTo(x,y){if(y<0)raised=true;},closePath(){},fill(){}};
  drawRaisedHillCollision(ctx,[hill],[stair],(x,y)=>[x,y],2);
  assert.ok(raised,'vùng chặn được vẽ trên sườn nâng cao thay vì hình chiếu phẳng');
+ let up=false,walkFaces=0;
+ const reachCtx={save(){},restore(){},beginPath(){},moveTo(x,y){if(y<0)up=true;},lineTo(x,y){if(y<0)up=true;},closePath(){},fill(){walkFaces++;}};
+ drawElevatedReach(reachCtx,[stair],[hill],()=>true,(x,y)=>[x,y],2);
+ assert.ok(up&&walkFaces>5,'vùng đi được chiếu lên mặt từng bậc và mặt đỉnh');
 });
 
 test('viền đánh dấu toàn mặt đỉnh và điểm nối giữ nguyên mép do người thiết kế chọn',()=>{
