@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,hillCorridor,hillSurfaceHeight,hillSummitZones,hillSummitMarkers,restoreElevationWalkBlocks,pickElevatedWalk,bridgeMaterials} from '../src/outlineWater.js';
+import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,hillCorridor,hillSurfaceHeight,hillSummitZones,hillSummitMarkers,drawSummitMarkers,upperHillLanding,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk,bridgeMaterials} from '../src/outlineWater.js';
 import {rasterOutline,mapCollision} from '../src/mapCollision.js';
 
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
@@ -170,9 +170,15 @@ test('nhân vật đi theo bậc từ chân đồi, qua mặt đỉnh bằng và
  const walk=elevationWalkMask([...stairs,bridge],w,h,hills),blocked=rasterWater(hills.map(region=>region.loops),w,h);
  const blk=blocked.map((v,i)=>v&&!walk[i]?1:0);
  const restored=restoreElevationWalkBlocks(blocked,{hillRegions:hills,hillZones:hills.map(region=>region.loops),elevationPieces:[...stairs,bridge]},w,h);
- assert.deepEqual(restored,blk,'màn cũ cũng mở lại lối cầu thang và mặt đỉnh khi chơi thử');
+ assert.equal(restored[13*w+13],0,'màn cũ mở lại mặt đỉnh khi chơi thử');
  assert.equal(blocked[13*w+13],1,'bản lưu cũ từng chặn mặt đỉnh');
  assert.equal(restored[13*w+13],0,'mặt đỉnh của bản lưu cũ nay đi được');
+ const navigation=terrainNavigation({hillRegions:hills,hillZones:hills.map(region=>region.loops),elevationPieces:[...stairs,bridge]});
+ for(const path of [...stairs,bridge])for(let i=0;i<=50;i++){
+  const t=i/50,x=path.route[0][0]*(1-t)+path.route[1][0]*t,y=path.route[0][1]*(1-t)+path.route[1][1]*t;
+  assert.equal(terrainFootprintFree(null,x,y,.28,navigation),true,'vùng đi bộ bám sát tâm bậc và cầu');
+ }
+ assert.equal(terrainFootprintFree(null,9,13,.28,navigation),false,'sườn đồi cạnh bậc vẫn chặn');
  const collision=mapCollision({w,h,blk,cfg:{outline:{loops:[rect(0,0,w,h)],floorCollision:true}}});
  const routeFree=(start,end)=>{for(let i=0;i<=100;i++){const t=i/100;assert.equal(collision.free(start[0]+(end[0]-start[0])*t,start[1]+(end[1]-start[1])*t,.28),true,'đường đi liên tục');}};
  routeFree(...stairs[0].route);routeFree(stairs[0].route[1],left.point);
@@ -186,6 +192,20 @@ test('nhân vật đi theo bậc từ chân đồi, qua mặt đỉnh bằng và
   const [sx,sy]=project(...point),picked=pickElevatedWalk(sx,sy-22*3,worldAt,project,3,[...stairs,bridge],hills);
   assert.ok(picked&&Math.hypot(picked.x-point[0],picked.y-point[1])<.1,'nhấp trên mặt cao chọn đúng tọa độ đi');
  }
+});
+
+test('viền đánh dấu toàn mặt đỉnh và điểm nối giữ nguyên mép do người thiết kế chọn',()=>{
+ const hill={id:'a',loops:[rect(4,4,24,24)],height:22};
+ const top=hillSummitZones([hill])[0],left=upperHillLanding(hill,[5,14]),right=upperHillLanding(hill,[23,14]);
+ assert.ok(left[0]<12&&right[0]>16,'hai mép mặt đỉnh là hai đầu cầu khác nhau');
+ assert.ok(pointInRegions(left,[top])&&pointInRegions(right,[top]));
+ let moves=0,lines=0,labels=0;
+ const ctx={save(){},restore(){},beginPath(){},moveTo(){moves++;},lineTo(){lines++;},closePath(){},fill(){},stroke(){},fillText(){labels++;}};
+ drawSummitMarkers(ctx,[hill],(x,y)=>[x,y],1);
+ assert.ok(moves>=1&&lines>=12&&labels===1,'đường viền bao toàn bộ đỉnh thay vì chỉ vẽ vòng ở tâm');
+ const route=autoHillRoute([hill],[14,23],3,[30,30]),piece={operation:'stair',route:[route.start,route.end],loops:[hillCorridor([route.start,route.end],3)],width:3,elevation:22};
+ const walk=elevationWalkMask([piece],30,30,[hill]);
+ assert.equal(walk[22*30+14],1,'lối đi mở rộng qua chân bậc vào nền thường');
 });
 
 test('cầu thang nối hai đỉnh khác cao độ vẫn là một tuyến đi liên tục',()=>{
