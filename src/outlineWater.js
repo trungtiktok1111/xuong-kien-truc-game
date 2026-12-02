@@ -12,6 +12,10 @@ export function hillZonesFromPieces(pieces){
 export const hillHeight=value=>Math.max(1,Math.min(48,Number(value)||4));
 export const terrainLayer=value=>Math.max(1,Math.min(64,Math.round(Number(value)||1)));
 export const bridgeMaterials=[['wood','Gỗ'],['stone','Đá'],['bamboo','Tre'],['iron','Sắt']];
+export function bridgeHeightAt(piece,t){
+ const from=+piece.startElevation||0,to=+(piece.endElevation??piece.elevation??0);
+ return from+(to-from)*t+(t<=0||t>=1?0:(+piece.clearance||0)*Math.sin(Math.PI*t));
+}
 const bridgePalette={
  wood:{deck:'#b58b58',alternate:'#a77c4b',edge:'#63462c',beam:'#553a25',deep:'#403728',side:'#745338',post:'#684b30',cap:'#b59465'},
  stone:{deck:'#a9a59a',alternate:'#969489',edge:'#696a62',beam:'#666b66',deep:'#4a504e',side:'#82877f',post:'#71776f',cap:'#c6c5b7'},
@@ -142,7 +146,7 @@ export function elevationAt(pieces,x,y,regions=[]){
    const [[ax,ay],[bx,by]]=piece.route,dx=bx-ax,dy=by-ay;
    const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
    const from=piece.startElevation||0,to=piece.endElevation??piece.elevation??0;
-   height=Math.max(height,from+(to-from)*t);
+   height=Math.max(height,piece.operation==='bridge'?bridgeHeightAt(piece,t):from+(to-from)*t);
   }else height=Math.max(height,piece.elevation);
  }
  return height;
@@ -183,7 +187,7 @@ export function pickElevatedWalk(screenX,screenY,worldAt,project,unit,pieces=[],
    }
    continue;
   }
-  let height=(+(piece.startElevation||0)+ +(piece.endElevation??piece.elevation??0))/2;
+  let height=piece.operation==='bridge'?bridgeHeightAt(piece,.5):(+(piece.startElevation||0)+ +(piece.endElevation??piece.elevation??0))/2;
   for(let i=0;i<4;i++){
    const q=worldAt(screenX,screenY+height*unit);
    height=elevationAt([piece],q.x,q.y,regions);
@@ -264,7 +268,7 @@ export function drawElevationPiece(ctx,piece,project,unit,regions=[]){
   const at=(v,side=0)=>[a[0]+dx*v+nx*side,a[1]+dy*v+ny*side];
   const contours=region?hillContours(region.loops.map(roundedHillLoop),region.height):null;
   const altitudeAt=(x,y)=>region?surfaceHeightAtContours(region,contours,x,y)*unit:0;
-  const altitude=v=>region?altitudeAt(...at(v)):(piece.startElevation||0)*unit+((piece.endElevation??piece.elevation??0)-(piece.startElevation||0))*unit*v;
+  const altitude=v=>region?altitudeAt(...at(v)):(piece.operation==='bridge'?bridgeHeightAt(piece,v):(+piece.startElevation||0)+((piece.endElevation??piece.elevation??0)-(+piece.startElevation||0))*v)*unit;
   const corner=(v,side,z)=>{const p=project(a[0]+dx*v+nx*side,a[1]+dy*v+ny*side);return [p[0],p[1]-z];};
   const face=(points,color,edge)=>{ctx.beginPath();ctx.moveTo(...points[0]);for(const point of points.slice(1))ctx.lineTo(...point);ctx.closePath();ctx.fillStyle=color;ctx.fill();if(edge){ctx.strokeStyle=edge;ctx.lineWidth=.8;ctx.stroke();}};
   if(piece.operation==='bridge'){
@@ -272,9 +276,10 @@ export function drawElevationPiece(ctx,piece,project,unit,regions=[]){
    const material=bridgePalette[piece.material]||bridgePalette.wood;
    const panels=Math.max(6,Math.ceil(len/3)),posts=Math.max(2,Math.ceil(len/5));
    // A continuous load-bearing deck, two longitudinal girders and end abutments.
-   for(const side of [-1,1]){
-    face([corner(0,side,deck(0)),corner(1,side,deck(1)),corner(1,side,deck(1)-thickness),corner(0,side,deck(0)-thickness)],material.beam,material.edge);
-    face([corner(0,side*.78,deck(0)-thickness),corner(1,side*.78,deck(1)-thickness),corner(1,side*.78,deck(1)-thickness*1.55),corner(0,side*.78,deck(0)-thickness*1.55)],material.deep);
+   for(const side of [-1,1])for(let i=0;i<panels;i++){
+    const t=i/panels,u=(i+1)/panels;
+    face([corner(t,side,deck(t)),corner(u,side,deck(u)),corner(u,side,deck(u)-thickness),corner(t,side,deck(t)-thickness)],material.beam,material.edge);
+    face([corner(t,side*.78,deck(t)-thickness),corner(u,side*.78,deck(u)-thickness),corner(u,side*.78,deck(u)-thickness*1.55),corner(t,side*.78,deck(t)-thickness*1.55)],material.deep);
    }
    for(const v of [0,1])face([corner(v,-1,deck(v)),corner(v,1,deck(v)),corner(v,1,deck(v)-thickness*1.5),corner(v,-1,deck(v)-thickness*1.5)],material.side,material.edge);
    // Closely joined planks remain one walkable surface across the whole span.
@@ -284,14 +289,17 @@ export function drawElevationPiece(ctx,piece,project,unit,regions=[]){
    }
    // Continuous, opaque side parapets remain readable at the normal game zoom.
    for(const side of [-1,1]){
-    face([corner(0,side,deck(0)),corner(1,side,deck(1)),corner(1,side,deck(1)+rail*.72),corner(0,side,deck(0)+rail*.72)],material.side,material.edge);
+    for(let i=0;i<panels;i++){const t=i/panels,u=(i+1)/panels;
+     face([corner(t,side,deck(t)),corner(u,side,deck(u)),corner(u,side,deck(u)+rail*.72),corner(t,side,deck(t)+rail*.72)],material.side,material.edge);
+    }
     for(let i=0;i<=posts;i++){
      const v=i/posts,z=deck(v),w=Math.min(.13,1/posts/4);
      face([corner(Math.max(0,v-w),side,z),corner(Math.min(1,v+w),side,z),corner(Math.min(1,v+w),side,z+rail),corner(Math.max(0,v-w),side,z+rail)],material.post,material.edge);
     }
     for(const fraction of [.55,1]){
-     const z0=deck(0)+rail*fraction,z1=deck(1)+rail*fraction;
-     face([corner(0,side,z0),corner(1,side,z1),corner(1,side,z1+Math.max(2,unit*.12)),corner(0,side,z0+Math.max(2,unit*.12))],fraction===1?material.cap:material.beam,material.edge);
+     for(let i=0;i<panels;i++){const t=i/panels,u=(i+1)/panels,z0=deck(t)+rail*fraction,z1=deck(u)+rail*fraction;
+      face([corner(t,side,z0),corner(u,side,z1),corner(u,side,z1+Math.max(2,unit*.12)),corner(t,side,z0+Math.max(2,unit*.12))],fraction===1?material.cap:material.beam,material.edge);
+     }
     }
    }
    ctx.restore();return;
