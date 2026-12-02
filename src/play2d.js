@@ -1,6 +1,6 @@
 import {miniatureHouseHeadroom} from './miniatureHouse.js';
 import {drawSurfaceTerrain,surfaceTerrainTile,tunnelSurfaceWalls} from './surfaceContours.js';
-import {drawOutlineWater,drawRaisedHills,hillCoversWall,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,drawElevationPiece,elevationAt,layerAt,restoreElevationWalkBlocks,pickElevatedWalk} from './outlineWater.js';
+import {drawOutlineWater,drawRaisedHills,hillCoversWall,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,drawElevationPiece,elevationAt,layerAt,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk} from './outlineWater.js';
 import {campaignStart,mapLinkLanding} from './mapLinks2d.js';
 import {bridgeHeight,bridgeRails,drawSettlementBridge,pickBridge} from './settlementBridge.js';
 import {tiledDepth} from './tiledScene.js';
@@ -50,6 +50,7 @@ function playPaintZones(map,sheets){
 export function play2D(o){
   const M={...o.M,blk:restoreElevationWalkBlocks(o.M.blk,o.M.cfg?.outline,o.M.w,o.M.h)},W=M.w,H=M.h,sheets=o.sheets;const CF=Object.assign({hp:5,spd:4.2,dmg:1,rng:1.35,hero:{sid:TD,idx:HERO},win:'explore'},M.cfg||{});const EN=(M.ents||[]).map(e=>e.door?Object.assign({},e,{door:Object.assign({},e.door)}):e),legacy=false;const VW=CF.view||'rpg',SIDE=VW==='side',ISO=VW==='iso',ANG=ISO&&CF.proj==='angle',decos=EN.filter(e=>e.t==='deco');
   const bridge=CF.settlement?.plan?.bridge;
+  const terrainWalk=terrainNavigation(CF.outline);
   const build=decos.some(isRoof)?constructionContext(M):null;
   const structuralCeilings=build?.headroom()||[],houseCeilings=miniatureHouseHeadroom(decos);
   const ceilings=[...structuralCeilings,...houseCeilings],playerSize=actorHeights(CF);
@@ -287,7 +288,7 @@ export function play2D(o){
   }
   function free(x,y,r,plan=false,skipFloor=false,top=postureHeight(P)){
     const zones=plan?ZP:ZS;
-    return collision.free(x,y,r,skipFloor)&&!zonesHit(zones,x,y,r)&&fitsAt(x,y,r,top);
+    return collision.free(x,y,r,skipFloor)&&terrainFootprintFree(CF.outline,x,y,r,terrainWalk)&&!zonesHit(zones,x,y,r)&&fitsAt(x,y,r,top);
   }
   function traverse(ax,ay,bx,by,r,plan,top=postureHeight(P)){
     const floor=collision.floor;
