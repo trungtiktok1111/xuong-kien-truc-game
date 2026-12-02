@@ -173,22 +173,24 @@ export function play2D(o){
   const blocked=(x,y)=>!collision.free(x+.5,y+.5,0)||!!ZR[y*W+x]||!fitsAt(x+.5,y+.5,.28,playerSize.standing);
   let CQ=16;for(const sh of sheets)if(sh&&sh.img&&sh.tw>CQ)CQ=Math.min(48,sh.tw);
   while(W*H*CQ*CQ>2.2e7&&CQ>16)CQ-=8;
+  const GQ=Math.max(8,Math.min(CQ,Math.floor(Math.sqrt(8e6/(W*H)))));
   const FOG=(M.cfg&&M.cfg.fog)|0;
   const SMG=!(M.cfg&&M.cfg.smooth===false)&&!ANG;
   const bakedOk=v=>{const t=(v-1)>>3,sh=sheets[t>>12];return !!(sh&&sh.img&&(!sh.iso||(sh.iso===2?!(sh.wat&&sh.wat.includes(t&4095)):!(((v-1)&7)&4))));};
-  function mk(top){const c=document.createElement('canvas');c.width=W*CQ;c.height=H*CQ;const g=c.getContext('2d');g.imageSmoothingEnabled=CQ>16;g.imageSmoothingQuality='high';const h2=CQ/2;
+  function mk(top){const Q=top===2?GQ:CQ,c=document.createElement('canvas');c.width=W*Q;c.height=H*Q;const g=c.getContext('2d');g.imageSmoothingEnabled=Q>16;g.imageSmoothingQuality='high';const h2=Q/2;
     const SM=top===2&&!(M.cfg&&M.cfg.smooth===false)&&!ANG;
     const ls=top===2?[0,1]:(top?[3]:[0,1,2]);for(const l of ls){const a=l===0&&CF.outline?.surface?M.layers[l].map(v=>surfaceTerrainTile(M,sheets[(v-1)>>15])?0:v):M.layers[l];
       if(l===0&&SM){const pt=(g2,v,dx,dy,s)=>{const n=v-1,f=n&7,t=n>>3,sid=t>>12,idx=t&4095,sh=sheets[sid];if(!sh||!sh.img)return;if(sh.iso){paintSlab(g2,sh.img,(idx%sh.cols)*(sh.tw+sh.margin),Math.floor(idx/sh.cols)*(sh.tw+sh.margin),sh.tw,sh.iso===2?(sh.cy||0):0,dx,dy,s,f&3);return;}const sx=(idx%sh.cols)*(sh.tw+sh.margin),sy=Math.floor(idx/sh.cols)*(sh.tw+sh.margin),hh=s/2;
           if(!f)g2.drawImage(sh.img,sx,sy,sh.tw,sh.tw,dx,dy,s,s);else{g2.save();g2.translate(dx+hh,dy+hh);if(f&4){g2.rotate(Math.PI/2);g2.scale(1,-1);}if(f&1)g2.scale(-1,1);if(f&2)g2.scale(1,-1);g2.drawImage(sh.img,sx,sy,sh.tw,sh.tw,-hh,-hh,s,s);g2.restore();}};
-        bakeLayer0(g,{W,H,Q:CQ,a,paint:pt,smooth:true,ok:bakedOk});continue;}
+        bakeLayer0(g,{W,H,Q,a,paint:pt,smooth:true,ok:bakedOk});continue;}
       for(let i=0;i<a.length;i++){const v=a[i];if(!v)continue;const n=v-1,f=n&7,t=n>>3,sid=t>>12,idx=t&4095,sh=sheets[sid];if(!sh||!sh.img)continue;if(top===2&&sh.iso)continue;
-      const sx=(idx%sh.cols)*(sh.tw+sh.margin),sy=Math.floor(idx/sh.cols)*(sh.tw+sh.margin),dx=(i%W)*CQ,dy=Math.floor(i/W)*CQ;
-      if(!f)g.drawImage(sh.img,sx,sy,sh.tw,sh.tw,dx,dy,CQ,CQ);else{g.save();g.translate(dx+h2,dy+h2);if(f&4){g.rotate(Math.PI/2);g.scale(1,-1);}if(f&1)g.scale(-1,1);if(f&2)g.scale(1,-1);g.drawImage(sh.img,sx,sy,sh.tw,sh.tw,-h2,-h2,CQ,CQ);g.restore();}}}if(SM)noiseOverlay(g,W,H,CQ);return c;}
-  const hasBakedGround=ISO&&(SMG||M.layers.slice(0,2).some(layer=>layer.some(v=>{
-    const sheet=v&&sheets[((v-1)>>3)>>12];
-    return sheet?.img&&!sheet.iso;
-  })));
+      const sx=(idx%sh.cols)*(sh.tw+sh.margin),sy=Math.floor(idx/sh.cols)*(sh.tw+sh.margin),dx=(i%W)*Q,dy=Math.floor(i/W)*Q;
+      if(!f)g.drawImage(sh.img,sx,sy,sh.tw,sh.tw,dx,dy,Q,Q);else{g.save();g.translate(dx+h2,dy+h2);if(f&4){g.rotate(Math.PI/2);g.scale(1,-1);}if(f&1)g.scale(-1,1);if(f&2)g.scale(1,-1);g.drawImage(sh.img,sx,sy,sh.tw,sh.tw,-h2,-h2,Q,Q);g.restore();}}}if(SM)noiseOverlay(g,W,H,Q);return c;}
+  const hasBakedGround=ISO&&M.layers.slice(0,2).some((layer,l)=>layer.some(v=>{
+    if(!v)return false;
+    const sheet=sheets[((v-1)>>3)>>12];
+    return sheet?.img&&!(l===0&&surfaceTerrainTile(M,sheet))&&(!sheet.iso||SMG&&bakedOk(v));
+  }));
   const base=ISO?null:mk(false),top=ISO?null:mk(true),gnd=hasBakedGround?mk(2):null;
   const SL=[];if(ISO){for(const l of [0,1])for(let i=0;i<W*H;i++){const v=M.layers[l][i];if(!v)continue;const t=(v-1)>>3,sid=t>>12,sh=sheets[sid];if(sh&&sh.img&&sh.iso&&!(l===0&&surfaceTerrainTile(M,sh))&&!(SMG&&l===0&&bakedOk(v)))SL.push({x:i%W,y:(i/W)|0,sid,idx:t&4095,l,f:(v-1)&7});}SL.sort(ANG?((a,b)=>(a.y-b.y)||(a.x-b.x)||a.l-b.l):((a,b)=>(a.x+a.y)-(b.x+b.y)||a.l-b.l));}
   const images=new Map();
@@ -426,6 +428,17 @@ export function play2D(o){
     let ox=w/2-CEN.x*s,oy=h/2-CEN.y*s+focusHeight+focusBody;
     if(camMode){if(W*s<=w)ox=(w-W*s)/2;else ox=Math.min(0,Math.max(w-W*s,ox));if(H*s<=h)oy=(h-H*s)/2;else oy=Math.min(0,Math.max(h-H*s,oy));}
     let pX=()=>0,pY=()=>0;
+    const drawVisibleGround=()=>{
+      if(!gnd||!VIEW)return;
+      const corners=[[0,0],[w,0],[w,h],[0,h]].map(([sx,sy])=>{
+        if(VIEW.ang)return [(sx-VIEW.ox0)/VIEW.cw,(sy-VIEW.oy0)/VIEW.ch];
+        const a=(sx-VIEW.ox0)/VIEW.hw,b=(sy-VIEW.oy0)/VIEW.hh;
+        return [(a+b)/2,(b-a)/2];
+      });
+      const left=Math.max(0,Math.floor(Math.min(...corners.map(p=>p[0]))-2)),top=Math.max(0,Math.floor(Math.min(...corners.map(p=>p[1]))-2));
+      const right=Math.min(W,Math.ceil(Math.max(...corners.map(p=>p[0]))+2)),bottom=Math.min(H,Math.ceil(Math.max(...corners.map(p=>p[1]))+2));
+      if(right>left&&bottom>top)cx.drawImage(gnd,left*GQ,top*GQ,(right-left)*GQ,(bottom-top)*GQ,left*GQ,top*GQ,(right-left)*GQ,(bottom-top)*GQ);
+    };
     const geo=ISO&&outline2D(CF.outline,ANG,EN);
     const hillZones=CF.outline?.hillZones||CF.outline?.hillRegions?.map(region=>region.loops);
     let visibleGeo=geo;
@@ -438,14 +451,14 @@ export function play2D(o){
     const dungeon=CF.outline?.surface?.baseKind==='void'||CF.outline?.surface?.layout?.startsWith('terrain-dungeon-')||!!CF.outline?.floorCollision&&!CF.outline?.surface;
     if(ANG){const cw=s*1.5,ch=cw*ANG_R,ox0=w/2-CEN.x*cw,oy0=h/2-CEN.y*ch+focusHeight+focusBody,hw=cw/2;pX=(x,y)=>ox0+x*cw;pY=(x,y)=>oy0+y*ch;VIEW={iso:1,ang:1,ox0,oy0,cw,ch};if(geo){stoneBackdrop(cx,w,h,dungeon);drawFloorSlab(cx,visibleGeo,(x,y)=>[pX(x,y),pY(x,y)],s*.75);cx.save();clipOutline(cx,geo,(x,y)=>[pX(x,y),pY(x,y)]);}else{cx.fillStyle='#1b2a1f';cx.fillRect(0,0,w,h);}
       if(CF.outline?.surface)drawSurfaceTerrain(cx,W,H,CF.outline.surface,(x,y)=>[pX(x,y),pY(x,y)],{sheets,materials:CF.outline.surfaceMaterials});
-      if(gnd){cx.save();cx.transform(cw/CQ,0,0,ch/CQ,ox0,oy0);cx.drawImage(gnd,0,0);cx.restore();}
+      if(gnd){cx.save();cx.transform(cw/GQ,0,0,ch/GQ,ox0,oy0);drawVisibleGround();cx.restore();}
       for(const q of SL){const X=pX(q.x,q.y),Y=pY(q.x,q.y);if(X>w||X<-cw||Y>h||Y<-2*cw)continue;const sh=sheets[q.sid];if(sh&&sh.A)tileAng(cx,sh.A,q.idx,X,Y,cw);}
       if(geo)cx.restore();
       drawOutlineWater(cx,CF.outline?.waterZones,(x,y)=>[pX(x,y),pY(x,y)]);
       }
     else if(ISO){const hw=s*.75,hh=s*.375,ox0=w/2-(CEN.x-CEN.y)*hw,oy0=h/2-(CEN.x+CEN.y)*hh+focusHeight+focusBody;pX=(x,y)=>ox0+(x-y)*hw;pY=(x,y)=>oy0+(x+y)*hh;VIEW={iso:1,ox0,oy0,hw,hh};if(geo){stoneBackdrop(cx,w,h,dungeon);drawFloorSlab(cx,visibleGeo,(x,y)=>[pX(x,y),pY(x,y)],s*.75);cx.save();clipOutline(cx,geo,(x,y)=>[pX(x,y),pY(x,y)]);}else{cx.fillStyle='#1b2a1f';cx.fillRect(0,0,w,h);}
       if(CF.outline?.surface)drawSurfaceTerrain(cx,W,H,CF.outline.surface,(x,y)=>[pX(x,y),pY(x,y)],{sheets,materials:CF.outline.surfaceMaterials});
-      if(gnd){cx.save();cx.transform(hw/CQ,hh/CQ,-hw/CQ,hh/CQ,ox0,oy0);cx.drawImage(gnd,0,0);cx.restore();}
+      if(gnd){cx.save();cx.transform(hw/GQ,hh/GQ,-hw/GQ,hh/GQ,ox0,oy0);drawVisibleGround();cx.restore();}
       for(const q of SL){const X=pX(q.x,q.y)-hw,Y=pY(q.x,q.y);if(X>w||X<-2*hw||Y>h||Y<-2*hw)continue;const sh=sheets[q.sid],sx=(q.idx%sh.cols)*(sh.tw+sh.margin),sy=Math.floor(q.idx/sh.cols)*(sh.tw+sh.margin);if(sh.iso===2)tile192(cx,sh.img,sx,sy,sh.tw,sh.cy||0,X+hw,Y,hw,sh.wat&&sh.wat.includes(q.idx)?mirF(q.x,q.y):0);else slab(cx,sh.img,sx,sy,sh.tw,X+hw,Y,hw,q.f);}
       {const wc=SL.filter(q=>q.f&4);if(wc.length)shore(cx,wc,(x,y)=>[pX(x,y),pY(x,y)],hw);}
       if(geo)cx.restore();
