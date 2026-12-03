@@ -354,7 +354,17 @@ export function play2D(o){
     P.crouching=!P.crouching;refreshCrouch();if(showReach)REACH=calcReach();
     if(GOAL)repath();
   }
-  function goTo(x,y){if(over||L.dlgOpen)return false;if(x<0||y<0||x>=W||y>=H){note('Ngoài bản đồ');return false;}if(!fitsAt(x,y,.28,postureHeight(P))){note(P.crouching?'Khoảng trống quá thấp':'Mái thấp · Nhấn C để cúi');return false;}
+  function goTo(x,y,piece=null){if(over||L.dlgOpen)return false;
+    // A click can land at the visible edge of a narrow raised route while the
+    // actor's circular footprint overlaps the hillside. Keep the destination
+    // on that same route and move the feet inward, never to its ground shadow.
+    if(piece?.route&&!free(x,y,.28,true)){
+      const [a,b]=piece.route,dx=b[0]-a[0],dy=b[1]-a[1],len2=dx*dx+dy*dy||1;
+      const t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/len2));
+      const center={x:a[0]+dx*t,y:a[1]+dy*t};
+      if(Math.hypot(center.x-x,center.y-y)<=Math.max(1,+piece.width||3)/2+.1&&free(center.x,center.y,.28,true)){x=center.x;y=center.y;}
+    }
+    if(x<0||y<0||x>=W||y>=H){note('Ngoài bản đồ');return false;}if(!fitsAt(x,y,.28,postureHeight(P))){note(P.crouching?'Khoảng trống quá thấp':'Mái thấp · Nhấn C để cúi');return false;}
     if(!free(x,y,.28,true)){note('Điểm này bị chặn');return false;}
     const g={x,y};
     const p=findPath(P.x,P.y,g.x,g.y,.28);if(!p){PATH=null;GOAL=null;note(!P.crouching&&ceilings.length?'Chưa có đường đứng đi được · thử nhấn C để cúi':'Chưa có đường tới đó');return false;}interruptCombatSequence();PATH=p;GOAL=g;stuckT=0;repN=0;return true;}
@@ -483,7 +493,7 @@ export function play2D(o){
     const builtWalls=[...builtWallFaces(DCL,ANG||!ISO),...DCL.flatMap(e=>gateWalls(e,ANG||!ISO))].filter(wall=>!hillCoversWall(wall,hillZones)).map(wall=>({wall,k:wall.k,y:(wall.a[1]+wall.b[1])/2}));
     const tunnelGeo=ISO&&CF.outline?.surface?tunnelSurfaceWalls(W,H,CF.outline.surface,ANG,!!CF.outlineTemplate):null;
     const ents=[...builtWalls,...(visibleGeo?visibleGeo.walls.map(wall=>({wall,k:wall.k})):[]),...(tunnelGeo?tunnelGeo.walls.filter(wall=>!hillCoversWall(wall,hillZones)).map(wall=>({wall,k:wall.k,geometry:tunnelGeo})):[]),...raisedHills.map(hill=>({hill,k:hill.loops.flat().reduce((max,[x,y])=>Math.max(max,ANG?y:x+y),-Infinity)})),{y:P.y,x:P.x,p:1,k:kk(P.x,P.y)},...E.map(e=>({y:e.y,x:e.x,e,k:kk(e.x,e.y)})),...NP.map(n=>({y:n.y,x:n.x,n,k:kk(n.x,n.y)})),...CH.map(c=>({y:c.y,x:c.x,c,k:kk(c.x,c.y)})),...(GL?[{y:GL.y,x:GL.x,g:GL,k:kk(GL.x,GL.y)}]:[]),...(ISO?GR.map(g=>({y:g.yb,x:g.xc,grp:g})):[]),...DCL.filter(d=>!d.wallLine&&!coverSet.has(d)).map(d=>({y:d.flat?-1e4+d.y:d.y,x:d.flat?-1e4+d.x:d.x+1,dc:d,k:d.tiledLayer!==undefined?tiledDepth(d,W,H,ANG):d.placedProp?(ANG?d.y+1:d.x+d.y+2):ANG?(d.flat?-1e4+d.y:depthAng(d)):undefined}))].sort(ISO?((a,b)=>(a.k!=null?a.k:a.x+a.y)-(b.k!=null?b.k:b.x+b.y)):((a,b)=>a.y-b.y));
-    for(const elevated of elevatedPieces)ents.push({elevated,k:['bridge','ridgeStair'].includes(elevated.operation)?hillDepth+.01:Math.max(hillDepth+.01,elevated.loops.flat().reduce((max,[x,y])=>Math.max(max,ANG?y:x+y),-Infinity))});
+    for(const elevated of elevatedPieces)ents.push({elevated,k:elevated.route?hillDepth+.01:Math.max(hillDepth+.01,elevated.loops.flat().reduce((max,[x,y])=>Math.max(max,ANG?y:x+y),-Infinity))});
     if(elevatedPieces.length||raisedHills.length){
       for(const entry of ents)entry.sceneLayer=entry.hill?.layer||entry.elevated?.layer||
         (entry.x!=null?Math.max(layerAt(elevatedPieces,raisedHills,entry.x,entry.y),stairFootForeground(elevatedPieces,entry.x,entry.y,ANG)):1);
@@ -591,7 +601,7 @@ export function play2D(o){
   let clk=null;cv.addEventListener('pointerdown',e=>{clk={x:e.clientX,y:e.clientY,t:performance.now(),id:e.pointerId};},true);
   cv.addEventListener('pointerup',e=>{if(!clk||e.pointerId!==clk.id)return;const c=clk;clk=null;if(SIDE||Math.hypot(e.clientX-c.x,e.clientY-c.y)>10||performance.now()-c.t>400)return;const q=toPlane(e.clientX,e.clientY);if(q){
     const gate=o.onDoor&&DR.find(d=>d.gate&&Math.hypot(d.gx-q.x,d.gy-q.y)<.85);
-    if(gate)goTo(gate.x,gate.y);else goTo(q.x,q.y);
+    if(gate)goTo(gate.x,gate.y);else goTo(q.x,q.y,q.piece);
   }else note('Điểm này bị chặn');},true);
   cv.addEventListener('pointerdown',e=>{if(stick||e.clientX>innerWidth*.62)return;cv.setPointerCapture(e.pointerId);stick={id:e.pointerId,ox:e.clientX,oy:e.clientY,x:0,y:0};});
   cv.addEventListener('pointermove',e=>{if(!stick||e.pointerId!==stick.id)return;let dx=e.clientX-stick.ox,dy=e.clientY-stick.oy;const d=Math.hypot(dx,dy),mx=44;if(d>mx){dx*=mx/d;dy*=mx/d;}stick.x=dx/mx;stick.y=dy/mx;});
