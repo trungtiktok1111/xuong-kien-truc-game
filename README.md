@@ -126,6 +126,21 @@ npm run build   # esbuild → index.html
 npm test        # kiểm thử hình học vùng chặn
 ```
 
+## Bản cài đặt Windows
+
+Chạy `npm ci` rồi `npm run dist:win` trên Windows để tạo
+`release/Xuong-Kien-Truc-Game-Setup-<phiên bản>.exe`. Quy trình
+**Windows installer** trên GitHub Actions cũng tạo tệp cài đặt và lưu ở
+phần *Artifacts* của lần chạy (30 ngày). Cài đặt có thể chọn thư mục,
+tạo lối tắt trên Desktop và Start Menu. Phần ứng dụng chính được đóng gói
+trong máy; các gói tài nguyên người dùng nhập được lưu riêng theo hồ sơ
+ứng dụng.
+
+Dữ liệu đã lưu trên trang web trong trình duyệt không tự chuyển sang bản
+desktop vì hai ứng dụng có kho lưu trữ riêng. Hãy xuất dự án từ bản web
+rồi nhập lại trong bản desktop. Nếu một bộ tài nguyên chỉ có trên máy cá
+nhân, hãy nhập bộ đó vào bản desktop.
+
 
 ## Quy ước kỹ thuật cần biết (cho AI/người tiếp tục)
 - Hình học chéo: màn hình = (ox+(x−y)·D, oy+(x+y)·D/2); neo vật thể = góc dưới ô (x+1,y+1).
