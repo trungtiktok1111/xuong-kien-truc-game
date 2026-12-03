@@ -110,6 +110,28 @@ export function stairFootForeground(pieces,x,y,angled=false){
  return 0;
 }
 
+// A ground actor whose feet are in front of the visible hill foot must be
+// painted after the hill. Sorting only by the authored terrain layer hides
+// the upper half of the sprite behind the entire hill silhouette.
+export function foregroundHillLayer(regions,x,y,angled=false){
+ let layer=0;
+ const horizontal=(px,py)=>angled?px:px-py;
+ const depth=(px,py)=>angled?py:px+py;
+ const h=horizontal(x,y),d=depth(x,y);
+ for(const region of regions||[]){
+  if(pointInRegions([x,y],[region.loops]))continue;
+  let front=-Infinity;
+  for(const loop of region.loops||[])for(let i=0;i<loop.length;i++){
+   const a=loop[i],b=loop[(i+1)%loop.length],ha=horizontal(...a),hb=horizontal(...b);
+   if(h<Math.min(ha,hb)-1e-6||h>Math.max(ha,hb)+1e-6)continue;
+   const t=Math.abs(hb-ha)<1e-8?1:Math.max(0,Math.min(1,(h-ha)/(hb-ha)));
+   front=Math.max(front,depth(...a)+(depth(...b)-depth(...a))*t);
+  }
+  if(Number.isFinite(front)&&d>=front-.6&&d<=front+(angled?3:5))layer=Math.max(layer,terrainLayer(region.layer||2));
+ }
+ return layer;
+}
+
 export function elevationWalkMask(pieces,w,h,hills=[]){
  return rasterWater(elevationWalkZones(pieces,hills),w,h);
 }
