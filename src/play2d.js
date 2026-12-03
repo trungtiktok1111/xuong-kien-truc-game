@@ -1,6 +1,6 @@
 import {miniatureHouseHeadroom} from './miniatureHouse.js';
 import {drawSurfaceTerrain,surfaceTerrainTile,tunnelSurfaceWalls} from './surfaceContours.js';
-import {drawOutlineWater,drawRaisedHills,drawRaisedHillCollision,drawElevatedReach,hillCoversWall,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,drawElevationPiece,elevationAt,elevationStepAllowed,layerAt,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickPlanarWalk,walkApproachLoops,pointInRegions} from './outlineWater.js';
+import {drawOutlineWater,drawRaisedHills,drawRaisedHillCollision,drawElevatedReach,hillCoversWall,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,drawElevationPiece,elevationAt,elevationStepAllowed,layerAt,stairFootForeground,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickPlanarWalk,walkApproachLoops,pointInRegions} from './outlineWater.js';
 import {campaignStart,mapLinkLanding} from './mapLinks2d.js';
 import {bridgeHeight,bridgeRails,drawSettlementBridge,pickBridge} from './settlementBridge.js';
 import {tiledDepth} from './tiledScene.js';
@@ -479,14 +479,14 @@ export function play2D(o){
     const elevatedPieces=ISO?(CF.outline?.elevationPieces||[]):[];
     VIEW.outlineUnit=s*.44;
     const hillDepth=raisedHills.reduce((max,hill)=>Math.max(max,hill.loops.flat().reduce((far,[x,y])=>Math.max(far,ANG?y:x+y),-Infinity)),-Infinity);
-    const kk=(x,y)=>{let k=ANG?y:x+y;if(elevationAt(elevatedPieces,x,y,raisedHills)>0||elevatedPieces.some(piece=>piece.route&&pointInRegions([x,y],[walkApproachLoops(piece)])))k=Math.max(k,hillDepth+.02);if(ANG||!RC.length)return k;for(const r of RC){if(x<r.x0-2||x>r.x1+2||y<r.y0-2||y>r.y1+2)continue;const fr=x>=r.x1||y>=r.y1,bh=x<=r.x0||y<=r.y0;if(fr&&!bh)k=Math.max(k,r.K+.001);else if(bh&&!fr)k=Math.min(k,r.K-.001);}return k;};
+    const kk=(x,y)=>{let k=ANG?y:x+y;if(elevationAt(elevatedPieces,x,y,raisedHills)>0||stairFootForeground(elevatedPieces,x,y,ANG)>0||elevatedPieces.some(piece=>piece.route&&pointInRegions([x,y],[walkApproachLoops(piece)])))k=Math.max(k,hillDepth+.02);if(ANG||!RC.length)return k;for(const r of RC){if(x<r.x0-2||x>r.x1+2||y<r.y0-2||y>r.y1+2)continue;const fr=x>=r.x1||y>=r.y1,bh=x<=r.x0||y<=r.y0;if(fr&&!bh)k=Math.max(k,r.K+.001);else if(bh&&!fr)k=Math.min(k,r.K-.001);}return k;};
     const builtWalls=[...builtWallFaces(DCL,ANG||!ISO),...DCL.flatMap(e=>gateWalls(e,ANG||!ISO))].filter(wall=>!hillCoversWall(wall,hillZones)).map(wall=>({wall,k:wall.k,y:(wall.a[1]+wall.b[1])/2}));
     const tunnelGeo=ISO&&CF.outline?.surface?tunnelSurfaceWalls(W,H,CF.outline.surface,ANG,!!CF.outlineTemplate):null;
     const ents=[...builtWalls,...(visibleGeo?visibleGeo.walls.map(wall=>({wall,k:wall.k})):[]),...(tunnelGeo?tunnelGeo.walls.filter(wall=>!hillCoversWall(wall,hillZones)).map(wall=>({wall,k:wall.k,geometry:tunnelGeo})):[]),...raisedHills.map(hill=>({hill,k:hill.loops.flat().reduce((max,[x,y])=>Math.max(max,ANG?y:x+y),-Infinity)})),{y:P.y,x:P.x,p:1,k:kk(P.x,P.y)},...E.map(e=>({y:e.y,x:e.x,e,k:kk(e.x,e.y)})),...NP.map(n=>({y:n.y,x:n.x,n,k:kk(n.x,n.y)})),...CH.map(c=>({y:c.y,x:c.x,c,k:kk(c.x,c.y)})),...(GL?[{y:GL.y,x:GL.x,g:GL,k:kk(GL.x,GL.y)}]:[]),...(ISO?GR.map(g=>({y:g.yb,x:g.xc,grp:g})):[]),...DCL.filter(d=>!d.wallLine&&!coverSet.has(d)).map(d=>({y:d.flat?-1e4+d.y:d.y,x:d.flat?-1e4+d.x:d.x+1,dc:d,k:d.tiledLayer!==undefined?tiledDepth(d,W,H,ANG):d.placedProp?(ANG?d.y+1:d.x+d.y+2):ANG?(d.flat?-1e4+d.y:depthAng(d)):undefined}))].sort(ISO?((a,b)=>(a.k!=null?a.k:a.x+a.y)-(b.k!=null?b.k:b.x+b.y)):((a,b)=>a.y-b.y));
     for(const elevated of elevatedPieces)ents.push({elevated,k:['bridge','ridgeStair'].includes(elevated.operation)?hillDepth+.01:Math.max(hillDepth+.01,elevated.loops.flat().reduce((max,[x,y])=>Math.max(max,ANG?y:x+y),-Infinity))});
     if(elevatedPieces.length||raisedHills.length){
       for(const entry of ents)entry.sceneLayer=entry.hill?.layer||entry.elevated?.layer||
-        (entry.x!=null?layerAt(elevatedPieces,raisedHills,entry.x,entry.y):1);
+        (entry.x!=null?Math.max(layerAt(elevatedPieces,raisedHills,entry.x,entry.y),stairFootForeground(elevatedPieces,entry.x,entry.y,ANG)):1);
       ents.sort((a,b)=>a.sceneLayer-b.sceneLayer||(a.k!=null?a.k:a.x+a.y)-(b.k!=null?b.k:b.x+b.y));
     }
     const ox1=ox,oy1=oy,TC=[];
