@@ -203,6 +203,36 @@ export function pickElevatedWalk(screenX,screenY,worldAt,project,unit,pieces=[],
  return choices.sort((a,b)=>b.height-a.height)[0]||null;
 }
 
+export function hillScreenOccludesGround(screenX,screenY,regions,project,unit){
+ if(!unit)return false;
+ for(const region of regions||[]){
+  const contours=summitContours(region),height=hillHeight(region.height)*unit;
+  for(let level=0;level<2;level++)for(let ring=0;ring<contours[level].length;ring++){
+   const lower=contours[level][ring],upper=contours[level+1][ring];
+   for(let i=0;i<lower.length;i++){
+    const j=(i+1)%lower.length,z0=height*(level===0?0:.48),z1=height*(level===0?.48:1);
+    const face=[...[[lower[i],z0],[lower[j],z0],[upper[j],z1],[upper[i],z1]].map(([p,z])=>{
+     const [x,y]=project(...p);return [x,y-z];
+    })];
+    if(pointInRegions([screenX,screenY],[[face]]))return true;
+   }
+  }
+  const summit=contours[2].map(loop=>loop.map(point=>{const [x,y]=project(...point);return [x,y-height];}));
+  if(pointInRegions([screenX,screenY],[summit]))return true;
+ }
+ return false;
+}
+
+// A click belongs to the visible surface, not to its footprint on the floor.
+export function pickPlanarWalk(screenX,screenY,worldAt,project,unit,pieces=[],regions=[]){
+ const upper=pickElevatedWalk(screenX,screenY,worldAt,project,unit,pieces,regions);
+ if(upper)return upper;
+ const floor=worldAt(screenX,screenY);
+ if(regions.some(region=>pointInRegions([floor.x,floor.y],[region.loops]))||
+    hillScreenOccludesGround(screenX,screenY,regions,project,unit))return null;
+ return floor;
+}
+
 export function layerAt(pieces,regions,x,y){
  let layer=1;
  for(const region of regions||[])if(pointInRegions([x,y],[region.loops]))layer=Math.max(layer,terrainLayer(region.layer||2));
