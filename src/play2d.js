@@ -1,6 +1,6 @@
 import {miniatureHouseHeadroom} from './miniatureHouse.js';
 import {drawSurfaceTerrain,surfaceTerrainTile,tunnelSurfaceWalls} from './surfaceContours.js';
-import {drawOutlineWater,drawRaisedHills,drawRaisedHillCollision,drawElevatedReach,hillCoversWall,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,drawElevationPiece,elevationAt,elevationStepAllowed,layerAt,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk,walkApproachLoops,pointInRegions} from './outlineWater.js';
+import {drawOutlineWater,drawRaisedHills,drawRaisedHillCollision,drawElevatedReach,hillCoversWall,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,drawElevationPiece,elevationAt,elevationStepAllowed,layerAt,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickPlanarWalk,walkApproachLoops,pointInRegions} from './outlineWater.js';
 import {campaignStart,mapLinkLanding} from './mapLinks2d.js';
 import {bridgeHeight,bridgeRails,drawSettlementBridge,pickBridge} from './settlementBridge.js';
 import {tiledDepth} from './tiledScene.js';
@@ -355,14 +355,15 @@ export function play2D(o){
     if(GOAL)repath();
   }
   function goTo(x,y){if(over||L.dlgOpen)return false;if(x<0||y<0||x>=W||y>=H){note('Ngoài bản đồ');return false;}if(!fitsAt(x,y,.28,postureHeight(P))){note(P.crouching?'Khoảng trống quá thấp':'Mái thấp · Nhấn C để cúi');return false;}
-    const g=snapFree(x,y,.28,1);if(!g){note('Điểm này bị chặn');return false;}
+    if(!free(x,y,.28,true)){note('Điểm này bị chặn');return false;}
+    const g={x,y};
     const p=findPath(P.x,P.y,g.x,g.y,.28);if(!p){PATH=null;GOAL=null;note(!P.crouching&&ceilings.length?'Chưa có đường đứng đi được · thử nhấn C để cúi':'Chưa có đường tới đó');return false;}interruptCombatSequence();PATH=p;GOAL=g;stuckT=0;repN=0;return true;}
   function repath(){if(!GOAL)return;if(++repN>4){PATH=null;GOAL=null;note('Không đi tiếp được');return;}const p=findPath(P.x,P.y,GOAL.x,GOAL.y,.28);if(p)PATH=p;else{PATH=null;GOAL=null;note('Chưa có đường');}}
   function followPath(dt){const q=PATH[0],dx=q.x-P.x,dy=q.y-P.y,d=Math.hypot(dx,dy),st=CF.spd*(moveMode==='walk'?.55:1)*(P.crouching?.62:1)*dt;
     if(d<=Math.max(.03,st)&&traverse(P.x,P.y,q.x,q.y,.28,false)){P.x=q.x;P.y=q.y;PATH.shift();if(!PATH.length){PATH=null;GOAL=null;}return;}
     const px0=P.x,py0=P.y;const step=Math.min(d,st);move(P,dx/d*step,dy/d*step,.28);solidPush(P);fx=dx/d;fy=dy/d;const sxv=ISO?(dx-dy):dx;if(Math.abs(sxv)>.05)P.face=sxv>0?1:-1;
     stuckT=Math.hypot(P.x-px0,P.y-py0)<st*.35?stuckT+dt:0;if(stuckT>.45){stuckT=0;repath();}}
-  function toPlane(cx0,cy0){const r=cv.getBoundingClientRect(),sx=cx0-r.left,sy=cy0-r.top;if(!VIEW)return null;const deck=pickBridge(bridge,VIEW.bridgeProject,VIEW.bridgeUnit,sx,sy);if(deck)return deck;const worldAt=(x,y)=>{if(VIEW.ang)return {x:(x-VIEW.ox0)/VIEW.cw,y:(y-VIEW.oy0)/VIEW.ch};if(VIEW.iso){const a=(x-VIEW.ox0)/VIEW.hw,b=(y-VIEW.oy0)/VIEW.hh;return {x:(a+b)/2,y:(b-a)/2};}return {x:(x-VIEW.ox)/VIEW.s,y:(y-VIEW.oy)/VIEW.s};};if(VIEW.iso){const projection=VIEW.ang?((x,y)=>[VIEW.ox0+x*VIEW.cw,VIEW.oy0+y*VIEW.ch]):((x,y)=>[VIEW.ox0+(x-y)*VIEW.hw,VIEW.oy0+(x+y)*VIEW.hh]);const elevated=pickElevatedWalk(sx,sy,worldAt,projection,VIEW.outlineUnit,CF.outline?.elevationPieces,CF.outline?.hillRegions);if(elevated)return elevated;}return worldAt(sx,sy);}
+  function toPlane(cx0,cy0){const r=cv.getBoundingClientRect(),sx=cx0-r.left,sy=cy0-r.top;if(!VIEW)return null;const deck=pickBridge(bridge,VIEW.bridgeProject,VIEW.bridgeUnit,sx,sy);if(deck)return deck;const worldAt=(x,y)=>{if(VIEW.ang)return {x:(x-VIEW.ox0)/VIEW.cw,y:(y-VIEW.oy0)/VIEW.ch};if(VIEW.iso){const a=(x-VIEW.ox0)/VIEW.hw,b=(y-VIEW.oy0)/VIEW.hh;return {x:(a+b)/2,y:(b-a)/2};}return {x:(x-VIEW.ox)/VIEW.s,y:(y-VIEW.oy)/VIEW.s};};if(VIEW.iso){const projection=VIEW.ang?((x,y)=>[VIEW.ox0+x*VIEW.cw,VIEW.oy0+y*VIEW.ch]):((x,y)=>[VIEW.ox0+(x-y)*VIEW.hw,VIEW.oy0+(x+y)*VIEW.hh]);return pickPlanarWalk(sx,sy,worldAt,projection,VIEW.outlineUnit,CF.outline?.elevationPieces,CF.outline?.hillRegions);}return worldAt(sx,sy);}
   function calcReach(){const a=nodesOf(.28),out=new Float32Array(W*H);let [si,sj]=nOf(P.x,P.y);if(!nfree(a,si,sj,.28)){const g=snapFree(P.x,P.y,.28,1.5);if(!g)return out;[si,sj]=nOf(g.x,g.y);}
     const seen=new Uint8Array(NW*NH),q=[sj*NW+si];seen[q[0]]=1;for(let h=0;h<q.length;h++){const k=q[h],i=k%NW,j=(k/NW)|0;out[((j/PQ)|0)*W+((i/PQ)|0)]+=1/(PQ*PQ);for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const ni=i+di,nj=j+dj;if(!nfree(a,ni,nj,.28))continue;if(di&&dj&&!(nfree(a,i+di,j,.28)&&nfree(a,i,j+dj,.28)))continue;const nk=nj*NW+ni;if(seen[nk]||(collision.floor||ceilings.length||terrainWalk.terrain.length)&&!clearSeg((i+.5)/PQ,(j+.5)/PQ,(ni+.5)/PQ,(nj+.5)/PQ,.28))continue;seen[nk]=1;q.push(nk);}}
     return out;}
@@ -591,7 +592,7 @@ export function play2D(o){
   cv.addEventListener('pointerup',e=>{if(!clk||e.pointerId!==clk.id)return;const c=clk;clk=null;if(SIDE||Math.hypot(e.clientX-c.x,e.clientY-c.y)>10||performance.now()-c.t>400)return;const q=toPlane(e.clientX,e.clientY);if(q){
     const gate=o.onDoor&&DR.find(d=>d.gate&&Math.hypot(d.gx-q.x,d.gy-q.y)<.85);
     if(gate)goTo(gate.x,gate.y);else goTo(q.x,q.y);
-  }},true);
+  }else note('Điểm này bị chặn');},true);
   cv.addEventListener('pointerdown',e=>{if(stick||e.clientX>innerWidth*.62)return;cv.setPointerCapture(e.pointerId);stick={id:e.pointerId,ox:e.clientX,oy:e.clientY,x:0,y:0};});
   cv.addEventListener('pointermove',e=>{if(!stick||e.pointerId!==stick.id)return;let dx=e.clientX-stick.ox,dy=e.clientY-stick.oy;const d=Math.hypot(dx,dy),mx=44;if(d>mx){dx*=mx/d;dy*=mx/d;}stick.x=dx/mx;stick.y=dy/mx;});
   const up=e=>{if(stick&&e.pointerId===stick.id)stick=null;};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
