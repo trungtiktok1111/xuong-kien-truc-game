@@ -48,7 +48,7 @@ function playPaintZones(map,sheets){
 }
 
 export function play2D(o){
-  const M={...o.M,blk:restoreElevationWalkBlocks(o.M.blk,o.M.cfg?.outline,o.M.w,o.M.h)},W=M.w,H=M.h,sheets=o.sheets;const CF=Object.assign({hp:5,spd:4.2,dmg:1,rng:1.35,hero:{sid:TD,idx:HERO},win:'explore'},M.cfg||{});const EN=(M.ents||[]).map(e=>e.door?Object.assign({},e,{door:Object.assign({},e.door)}):e),legacy=false;const VW=CF.view||'rpg',SIDE=VW==='side',ISO=VW==='iso',ANG=ISO&&CF.proj==='angle',decos=EN.filter(e=>e.t==='deco');
+  const M={...o.M,blk:restoreElevationWalkBlocks(o.M.blk,o.M.cfg?.outline,o.M.w,o.M.h)},W=M.w,H=M.h,sheets=o.sheets;const CF=Object.assign({hp:5,spd:4.2,dmg:1,rng:1.35,hero:{sid:TD,idx:HERO},win:'explore'},M.cfg||{});const EN=(M.ents||[]).filter(e=>!(CF.assetDraft&&e.assetKey==='hero')).map(e=>e.door?Object.assign({},e,{door:Object.assign({},e.door)}):e),legacy=false;const VW=CF.view||'rpg',SIDE=VW==='side',ISO=VW==='iso',ANG=ISO&&CF.proj==='angle',decos=EN.filter(e=>e.t==='deco');
   const bridge=CF.settlement?.plan?.bridge;
   const terrainWalk=terrainNavigation(CF.outline);
   const build=decos.some(isRoof)?constructionContext(M):null;
