@@ -212,7 +212,7 @@ export function init2D(root,A){
     const order={pavilion:1,bamboo:2,hero:3,sword:4};
     for(const e of M.ents.filter(e=>e.t==='deco').slice().sort((a,b)=>a.x+a.y-b.x-b.y||order[a.assetKey]-order[b.assetKey])){
       const img=wuxiaImages[e.assetKey];if(!img?.naturalWidth)continue;
-      const [x,y]=g2s(e.x+1,e.y+1),height=({pavilion:5.4,bamboo:12,hero:3,sword:.9})[e.assetKey]*S;
+      const [x,y]=g2s(e.x+1,e.y+1),height=({pavilion:4,bamboo:5.6,hero:3,sword:.9})[e.assetKey]*S;
       const width=height*img.naturalWidth/img.naturalHeight;
       cx.imageSmoothingEnabled=true;cx.drawImage(img,x-width/2,y-height,width,height);
       const hit={e,r:[x-width/2,y-height,x+width/2,y],f:[e.x,e.y,e.x+1,e.y+1]};isoHB.push(hit);
@@ -4613,7 +4613,7 @@ export function init2D(root,A){
     const id=idx=>enc(previous+idx,0);
     map.layers[0].fill(id(0));
     const prop=(idx,label,x,y,sc,zb,extra={})=>({id:'wuxia-demo-'+idx,t:'deco',name:label,assetKey:files[idx][0],x,y,tile:{sid:previous+idx,idx:0},sceneLayer:2,placedProp:true,propProjection:'iso',sc,sizeBase:sc,walk:!zb,zb:zb||undefined,spriteBounds:[0,0,1,1],...extra});
-    map.ents=[{id:'wuxia-demo-start',t:'start',name:'Xuất phát',x:4.5,y:5.5,tile:null},prop(1,'Tiểu đình',0,5,5.4,[-1.5,-1,4,3]),prop(2,'Bụi trúc',7,2,9,[-.4,-.4,.8,.8]),prop(3,'Kiếm khách',4,5,2.25,[-.2,-.2,.4,.4]),prop(4,'Kiếm rơi',7,5,1.35,null)];
+    map.ents=[{id:'wuxia-demo-start',t:'start',name:'Xuất phát',x:4.5,y:5.5,tile:null},prop(1,'Tiểu đình',1,3,4,[-.5,-.5,1,1]),prop(2,'Bụi trúc',7,2,4.2,[-.4,-.4,.8,.8]),prop(3,'Kiếm khách',4,5,2.25,[-.2,-.2,.4,.4]),prop(4,'Kiếm rơi',7,5,1.35,null)];
     syncCur();MAPS.push(clone(map));curMap=MAPS.length-1;M=clone(map);undo=[];redo=[];selId=null;grid=true;vis[0]=vis[2]=1;
     after();fit();view.z*=.5;view.x=cv.clientWidth/2-(cv.clientWidth/2-view.x)*.5;view.y=cv.clientHeight/2-(cv.clientHeight/2-view.y)*.5;draw();await save();useTool('obj');toast('Đã mở sân thử ngay trong Ráp Cảnh 2D. Chọn vật để di chuyển.');
   }
