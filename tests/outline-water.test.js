@@ -225,6 +225,24 @@ test('nhân vật ở chân cầu thang phía gần camera được vẽ trướ
  assert.equal(stairFootForeground([{...stair,route:[[10,10],[10,20]]}],10,9),0,'thang phía sau đồi vẫn che đúng');
 });
 
+test('nhấp trên mặt đường mòn nghiêng chọn đúng tuyến đi thay vì hình chiếu dưới đồi',()=>{
+ const hill={id:'trail-hill',loops:[rect(4,4,24,24)],height:20,layer:2};
+ const trail={operation:'trail',hillId:hill.id,route:[[14,23],[14,10]],width:3,elevation:20,layer:2};
+ const t=.62,x=14,y=23-13*t,height=hillSurfaceHeight(hill,x,y);
+ const project=(px,py)=>[300+(px-py)*8,100+(px+py)*4];
+ const worldAt=(sx,sy)=>{const a=(sx-300)/8,b=(sy-100)/4;return {x:(a+b)/2,y:(b-a)/2};};
+ const [sx,sy]=project(x,y);
+ const picked=pickElevatedWalk(sx,sy-height*3,worldAt,project,3,[trail],[hill]);
+ assert.ok(picked&&Math.hypot(picked.x-x,picked.y-y)<.25,'mặt đường hiển thị phải chọn được');
+ assert.ok(Math.abs(elevationAt([trail],picked.x,picked.y,[hill])-picked.height)<1,'độ cao di chuyển khớp mặt đường');
+ assert.equal(terrainFootprintFree({hillRegions:[hill],elevationPieces:[trail]},picked.x,picked.y,.28),true);
+ for(const fraction of [.15,.35,.65,.85]){
+  const ry=23-13*fraction,rh=hillSurfaceHeight(hill,14,ry),[px,py]=project(14,ry);
+  const hit=pickElevatedWalk(px,py-rh*3,worldAt,project,3,[trail],[hill]);
+  assert.ok(hit&&Math.hypot(hit.x-14,hit.y-ry)<.35,'mọi đoạn trên đường mòn đều chọn được');
+ }
+});
+
 test('bản đồ lưu hình mẫu lệch tuyến vẫn đi và đứng đúng trên bậc thang thật',()=>{
  const hill={id:'h',loops:[rect(4,4,24,24)],height:20,layer:2};
  const route=autoHillRoute([hill],[14,22],3,[30,30]);
