@@ -45,6 +45,7 @@ async function openPlan(tab){
   await editor.ready;
   if(editor===(cur==='3d'?e3:e2)&&editor.map()&&!document.querySelector('.outline-overlay'))openOutlineEditor(editor,tab);
 }
+$('#wuxiacourtyardbtn').onclick=async()=>{go('2d');try{await e2.openWuxiaCourtyard();}catch(e){console.error(e);toast('Không mở được sân thử: '+e.message);}};
 $('#assemble2dbtn').onclick=async()=>{
   if(document.querySelector('.outline-overlay'))return;
   if(cur!=='2d')go('2d');

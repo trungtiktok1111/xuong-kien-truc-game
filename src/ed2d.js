@@ -4564,6 +4564,29 @@ export function init2D(root,A){
   function clearOutline(){pushUndo();M.ents=M.ents.filter(e=>!e.wallId?.startsWith('outline:'));delete M.cfg.outline;if(!acceptStructure())return false;after();fit();draw();}
   const outlineUsedSources=()=>[M,...MAPS].flatMap(map=>Object.values(map.cfg.outlineMaterials?.layers||{})
     .flatMap(layer=>(layer.assets||(layer.asset?[layer.asset]:[])).map(asset=>typeof asset==='string'?layer.source:asset.source||layer.source)));
-  const api={ready,showAssembly(){useTool('inventory');},applySceneMaterials,materialMapIndex:()=>curMap,startMaterialDrag,endMaterialDrag(){if(materialDrag){materialDrag=null;setMaterialAnchor(null);}},installDirectionalSet,armCharacterPlacement,setAnimationScale,mapConnectionBox,outlineConnectionTargets,outlinePlayData,showStockScenes,exportPNG,outlineGridBounds,applyOutline,replaceWithOutlineMap,newOutlineMap,resizeOutlineGrid,outlineLayerChoices,outlineUsedSources,outlinePackSources:stockPackList,clearOutline,readProject,restoreProject,startSample,builtinOutlineSample,setProjectMeta,fit,show(){dirty=true;setTimeout(fit,30);},setCameraZoom(value,index=curMap){const map=MAPS[index];if(!map||!Number.isFinite(value))return;map.cfg.cameraZoom=value;if(index===curMap)M.cfg.cameraZoom=value;after();save();},gameData,sheets:()=>sheets,map:()=>M,hasClip:()=>!!clip};
+  async function openWuxiaCourtyard(){
+    await ready;
+    const files=[['stone','Phiến đá dày'],['pavilion','Tiểu đình'],['bamboo','Bụi trúc'],['hero','Kiếm khách'],['sword','Kiếm rơi']];
+    const readyAssets=[];
+    for(const [key,label] of files){
+      const img=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error('Thiếu ảnh '+label));i.src='./demo-wuxia/'+key+'.png';});
+      const size=key==='stone'?128:1024,c=document.createElement('canvas');c.width=c.height=size;
+      const g=c.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+      const scale=key==='stone'?0:Math.min(size/img.width,size/img.height);
+      const width=key==='stone'?128:Math.round(img.width*scale),height=key==='stone'?78:Math.round(img.height*scale);
+      g.drawImage(img,(size-width)/2,size-height,width,height);
+      const sheet={name:'Võ hiệp · '+label,url:c.toDataURL('image/png'),tw:size,margin:0,iso:key==='stone'?2:0,cy:key==='stone'?size-height:0};
+      await loadSheet(sheet);readyAssets.push(sheet);
+    }
+    const previous=sheets.length;sheets.push(...readyAssets);
+    const map=newMap(10,8);map.name='Sân thử võ hiệp · 128×64';map.cfg={...defCfg(),proj:'iso',smooth:false,win:'explore',assetDraft:true};
+    const id=idx=>enc(previous+idx,0);
+    map.layers[0].fill(id(0));
+    const prop=(idx,label,x,y,sc,zb,extra={})=>({id:'wuxia-demo-'+idx,t:'deco',name:label,x,y,tile:{sid:previous+idx,idx:0},sceneLayer:2,placedProp:true,propProjection:'iso',sc,sizeBase:sc,walk:!zb,zb:zb||undefined,spriteBounds:[0,0,1,1],...extra});
+    map.ents=[prop(1,'Tiểu đình',1,1,5.4,[-1.5,-1,4,3]),prop(2,'Bụi trúc',6,0,9,[-.4,-.4,.8,.8]),prop(3,'Kiếm khách',4,5,2.25,[-.2,-.2,.4,.4]),prop(4,'Kiếm rơi',7,5,1.35,null)];
+    syncCur();MAPS.push(clone(map));curMap=MAPS.length-1;M=clone(map);undo=[];redo=[];selId=null;grid=true;vis[0]=vis[2]=1;
+    after();fit();draw();await save();useTool('obj');toast('Đã mở sân thử ngay trong Ráp Cảnh 2D. Chọn vật để di chuyển.');
+  }
+  const api={ready,openWuxiaCourtyard,showAssembly(){useTool('inventory');},applySceneMaterials,materialMapIndex:()=>curMap,startMaterialDrag,endMaterialDrag(){if(materialDrag){materialDrag=null;setMaterialAnchor(null);}},installDirectionalSet,armCharacterPlacement,setAnimationScale,mapConnectionBox,outlineConnectionTargets,outlinePlayData,showStockScenes,exportPNG,outlineGridBounds,applyOutline,replaceWithOutlineMap,newOutlineMap,resizeOutlineGrid,outlineLayerChoices,outlineUsedSources,outlinePackSources:stockPackList,clearOutline,readProject,restoreProject,startSample,builtinOutlineSample,setProjectMeta,fit,show(){dirty=true;setTimeout(fit,30);},setCameraZoom(value,index=curMap){const map=MAPS[index];if(!map||!Number.isFinite(value))return;map.cfg.cameraZoom=value;if(index===curMap)M.cfg.cameraZoom=value;after();save();},gameData,sheets:()=>sheets,map:()=>M,hasClip:()=>!!clip};
   return api;
 }
