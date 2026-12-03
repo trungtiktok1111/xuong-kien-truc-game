@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,drawRaisedHillCollision,drawElevatedReach,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,elevationStepAllowed,stairTreadElevation,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,stairFootForeground,walkPieceLoops,walkApproachLoops,hillCorridor,hillSurfaceHeight,hillSummitZones,hillSummitMarkers,drawSummitMarkers,upperHillLanding,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk,pickPlanarWalk,hillScreenOccludesGround,bridgeMaterials,bridgeHeightAt} from '../src/outlineWater.js';
+import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,drawRaisedHillCollision,drawElevatedReach,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,elevationStepAllowed,stairTreadElevation,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,stairFootForeground,foregroundHillLayer,walkPieceLoops,walkApproachLoops,hillCorridor,hillSurfaceHeight,hillSummitZones,hillSummitMarkers,drawSummitMarkers,upperHillLanding,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk,pickPlanarWalk,hillScreenOccludesGround,bridgeMaterials,bridgeHeightAt} from '../src/outlineWater.js';
 import {rasterOutline,mapCollision} from '../src/mapCollision.js';
 
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
@@ -223,6 +223,15 @@ test('nhân vật ở chân cầu thang phía gần camera được vẽ trướ
  assert.equal(stairFootForeground([stair],12,21.8),0,'ngoài mép thang không được ưu tiên');
  assert.equal(stairFootForeground([stair],10,23),0,'xa chân thang không được ưu tiên');
  assert.equal(stairFootForeground([{...stair,route:[[10,10],[10,20]]}],10,9),0,'thang phía sau đồi vẫn che đúng');
+});
+
+test('nhân vật trên nền trước chân đồi hiện nguyên thân, phía sau vẫn bị đồi che',()=>{
+ const hill={loops:[rect(4,4,24,24)],layer:2,height:20};
+ assert.equal(foregroundHillLayer([hill],14,25),2,'đứng trước mép đồi phải được vẽ sau đồi');
+ assert.equal(foregroundHillLayer([hill],25,14),2,'mép chéo bên hông cũng phải đúng');
+ assert.equal(foregroundHillLayer([hill],14,3),0,'đứng phía sau đồi vẫn bị che');
+ assert.equal(foregroundHillLayer([hill],14,29),0,'ở xa đồi không cần ưu tiên');
+ assert.equal(foregroundHillLayer([hill],35,14),0,'ngoài hình chiếu đồi không đổi tầng vẽ');
 });
 
 test('nhấp trên mặt đường mòn nghiêng chọn đúng tuyến đi thay vì hình chiếu dưới đồi',()=>{
