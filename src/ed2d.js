@@ -4613,9 +4613,9 @@ export function init2D(root,A){
     const id=idx=>enc(previous+idx,0);
     map.layers[0].fill(id(0));
     const prop=(idx,label,x,y,sc,zb,extra={})=>({id:'wuxia-demo-'+idx,t:'deco',name:label,assetKey:files[idx][0],x,y,tile:{sid:previous+idx,idx:0},sceneLayer:2,placedProp:true,propProjection:'iso',sc,sizeBase:sc,walk:!zb,zb:zb||undefined,spriteBounds:[0,0,1,1],...extra});
-    map.ents=[prop(1,'Tiểu đình',1,1,5.4,[-1.5,-1,4,3]),prop(2,'Bụi trúc',6,5,9,[-.4,-.4,.8,.8]),prop(3,'Kiếm khách',4,5,2.25,[-.2,-.2,.4,.4]),prop(4,'Kiếm rơi',7,5,1.35,null)];
+    map.ents=[prop(1,'Tiểu đình',0,5,5.4,[-1.5,-1,4,3]),prop(2,'Bụi trúc',7,2,9,[-.4,-.4,.8,.8]),prop(3,'Kiếm khách',4,5,2.25,[-.2,-.2,.4,.4]),prop(4,'Kiếm rơi',7,5,1.35,null)];
     syncCur();MAPS.push(clone(map));curMap=MAPS.length-1;M=clone(map);undo=[];redo=[];selId=null;grid=true;vis[0]=vis[2]=1;
-    after();fit();view.z*=.72;view.x=cv.clientWidth/2-(cv.clientWidth/2-view.x)*.72;view.y=cv.clientHeight/2-(cv.clientHeight/2-view.y)*.72;draw();await save();useTool('obj');toast('Đã mở sân thử ngay trong Ráp Cảnh 2D. Chọn vật để di chuyển.');
+    after();fit();view.z*=.5;view.x=cv.clientWidth/2-(cv.clientWidth/2-view.x)*.5;view.y=cv.clientHeight/2-(cv.clientHeight/2-view.y)*.5;draw();await save();useTool('obj');toast('Đã mở sân thử ngay trong Ráp Cảnh 2D. Chọn vật để di chuyển.');
   }
   const api={ready,openWuxiaCourtyard,showAssembly(){useTool('inventory');},applySceneMaterials,materialMapIndex:()=>curMap,startMaterialDrag,endMaterialDrag(){if(materialDrag){materialDrag=null;setMaterialAnchor(null);}},installDirectionalSet,armCharacterPlacement,setAnimationScale,mapConnectionBox,outlineConnectionTargets,outlinePlayData,showStockScenes,exportPNG,outlineGridBounds,applyOutline,replaceWithOutlineMap,newOutlineMap,resizeOutlineGrid,outlineLayerChoices,outlineUsedSources,outlinePackSources:stockPackList,clearOutline,readProject,restoreProject,startSample,builtinOutlineSample,setProjectMeta,fit,show(){dirty=true;setTimeout(fit,30);},setCameraZoom(value,index=curMap){const map=MAPS[index];if(!map||!Number.isFinite(value))return;map.cfg.cameraZoom=value;if(index===curMap)M.cfg.cameraZoom=value;after();save();},gameData,sheets:()=>sheets,map:()=>M,hasClip:()=>!!clip};
   return api;
