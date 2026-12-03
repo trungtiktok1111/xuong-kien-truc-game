@@ -1,9 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,drawRaisedHillCollision,drawElevatedReach,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,elevationStepAllowed,stairTreadElevation,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,walkPieceLoops,walkApproachLoops,hillCorridor,hillSurfaceHeight,hillSummitZones,hillSummitMarkers,drawSummitMarkers,upperHillLanding,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk,bridgeMaterials,bridgeHeightAt} from '../src/outlineWater.js';
+import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,drawRaisedHillCollision,drawElevatedReach,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,elevationStepAllowed,stairTreadElevation,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,walkPieceLoops,walkApproachLoops,hillCorridor,hillSurfaceHeight,hillSummitZones,hillSummitMarkers,drawSummitMarkers,upperHillLanding,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk,pickPlanarWalk,hillScreenOccludesGround,bridgeMaterials,bridgeHeightAt} from '../src/outlineWater.js';
 import {rasterOutline,mapCollision} from '../src/mapCollision.js';
 
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
+
+test('nhấp theo hình đang thấy: sườn chặn, đỉnh bằng nhận đúng, đất ngoài đồi giữ vị trí',()=>{
+ const hill={id:'hill',loops:[rect(0,0,20,20)],height:12,layer:2};
+ const project=(x,y)=>[(x-y)*10,(x+y)*5+100];
+ const worldAt=(sx,sy)=>({x:((sx/10)+(sy-100)/5)/2,y:(((sy-100)/5)-(sx/10))/2});
+ assert.equal(hillScreenOccludesGround(0,256,[hill],project,4),true);
+ assert.equal(pickPlanarWalk(0,256,worldAt,project,4,[],[hill]),null,'nhấp sườn phía trước không chạy lên mặt đỉnh ở hình chiếu đáy');
+ const summit=pickPlanarWalk(0,152,worldAt,project,4,[],[hill]);
+ assert.ok(summit&&Math.abs(summit.x-10)<.01&&Math.abs(summit.y-10)<.01);
+ assert.equal(pickPlanarWalk(0,230,worldAt,project,4,[],[hill]),null,'vết chiếu dưới nền của đỉnh không phải đích đi');
+ const ground=pickPlanarWalk(250,200,worldAt,project,4,[],[hill]);
+ assert.deepEqual(ground,worldAt(250,200));
+});
 
 test('cầu qua nước có mặt vòm cao hơn nước và chân hai bờ vẫn nối nền',()=>{
  const bridge={operation:'bridge',loops:[rect(1,3,19,5)],route:[[1,4],[19,4]],width:2,startElevation:0,endElevation:0,clearance:2,layer:2};
