@@ -2,10 +2,12 @@
   "name": "ed",
   "version": "16.24.0",
   "description": "Xưởng Kiến Trúc Game",
-  "main": "index.js",
+  "main": "desktop/main.cjs",
   "scripts": {
     "test": "esbuild tests/*.test.js --bundle --platform=node --format=cjs --loader:.wasm=binary --loader:.zip=binary --outdir=dist/tests --out-extension:.js=.cjs && node --test dist/tests/*.test.cjs",
-    "build": "bash build.sh"
+    "build": "bash build.sh",
+    "desktop": "npm run build && electron .",
+    "dist:win": "npm run build && electron-builder --win nsis --x64 --publish never"
   },
   "keywords": [],
   "author": "",
@@ -16,5 +18,23 @@
     "node-unrar-js": "^2.0.2",
     "polygon-clipping": "^0.15.7",
     "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "electron": "45.6.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "vn.xuongkientrucgame.desktop",
+    "productName": "Xưởng Kiến Trúc Game",
+    "directories": { "output": "release" },
+    "files": ["index.html", "desktop/main.cjs", "package.json"],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "Xuong-Kien-Truc-Game-Setup-${version}.${ext}"
+    }
   }
 }
