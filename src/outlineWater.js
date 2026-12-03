@@ -164,7 +164,11 @@ export function elevationAt(pieces,x,y,regions=[]){
    if(piece.operation==='stair'||piece.operation==='ridgeStair'){
     height=Math.max(height,stairTreadElevation(piece,x,y,region));continue;
    }
-   if(region){height=Math.max(height,hillSurfaceHeight(region,x,y));continue;}
+   if(region){
+    const [[ax,ay],[bx,by]]=piece.route,dx=bx-ax,dy=by-ay;
+    const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
+    height=Math.max(height,hillSurfaceHeight(region,ax+dx*t,ay+dy*t));continue;
+   }
    const [[ax,ay],[bx,by]]=piece.route,dx=bx-ax,dy=by-ay;
    const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
    const from=piece.startElevation||0,to=piece.endElevation??piece.elevation??0;
@@ -206,6 +210,33 @@ export function pickElevatedWalk(screenX,screenY,worldAt,project,unit,pieces=[],
     const t=((q.x-a[0])*dx+(q.y-a[1])*dy)/length2;
     if(t<i/count-1e-4||t>(i+1)/count+1e-4||!pointInRegions([q.x,q.y],[loops]))continue;
     choices.push({x:q.x,y:q.y,height});
+   }
+   continue;
+  }
+  if(piece.route&&piece.operation==='trail'){
+   // Invert the same sloped quads used by drawElevationPiece. Iterating a
+   // height against the floor projection can converge to a point beside the
+   // visible trail, especially on a steep hillside.
+   const [a,b]=piece.route,dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
+   const width=Math.max(1,Math.min(32,+piece.width||3));
+   const nx=-dy/len*width/2,ny=dx/len*width/2;
+   const region=regions.find(h=>h.id===piece.hillId)||regions.find(h=>pointInRegions(b,[h.loops]));
+   const count=Math.max(16,Math.ceil(len*3));
+   const world=(t,side)=>[a[0]+dx*t+nx*side,a[1]+dy*t+ny*side];
+   const height=t=>region?hillSurfaceHeight(region,a[0]+dx*t,a[1]+dy*t):
+    (+piece.startElevation||0)+((piece.endElevation??piece.elevation??0)-(+piece.startElevation||0))*t;
+   for(let i=0;i<count;i++){
+    const t=i/count,u=(i+1)/count,z0=height(t),z1=height(u);
+    const vertices=[world(t,-1),world(t,1),world(u,1),world(u,-1)];
+    const projected=vertices.map((p,j)=>{const q=project(...p);return [q[0],q[1]-(j<2?z0:z1)*unit];});
+    for(const ids of [[0,1,2],[0,2,3]]){
+     const weights=barycentric([screenX,screenY],...ids.map(j=>projected[j]));
+     if(!weights)continue;
+     const x=ids.reduce((sum,j,k)=>sum+vertices[j][0]*weights[k],0);
+     const y=ids.reduce((sum,j,k)=>sum+vertices[j][1]*weights[k],0);
+     if(!pointInRegions([x,y],[loops]))continue;
+     choices.push({x,y,height:ids.reduce((sum,j,k)=>sum+(j<2?z0:z1)*weights[k],0)});
+    }
    }
    continue;
   }
