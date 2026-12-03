@@ -243,6 +243,31 @@ test('nhấp trên mặt đường mòn nghiêng chọn đúng tuyến đi thay 
  }
 });
 
+test('mặt đường mòn ở góc isometric thực tế phải chọn và đi được suốt tuyến',()=>{
+ const hill={id:'slope',loops:[rect(4,4,24,24)],height:20,layer:2};
+ const route=autoHillRoute([hill],[14,23],3,[30,30]);
+ const trail={operation:'trail',hillId:hill.id,route:[route.start,route.end],width:3,elevation:route.height,layer:2};
+ const outline={hillRegions:[hill],hillZones:[hill.loops],elevationPieces:[trail]};
+ const project=(x,y)=>[500+(x-y)*12,100+(x+y)*6],unit=7.04;
+ const worldAt=(sx,sy)=>{const a=(sx-500)/12,b=(sy-100)/6;return {x:(a+b)/2,y:(b-a)/2};};
+ for(let i=1;i<=100;i++){
+  const a=(i-1)/100,b=i/100,point=t=>[route.start[0]+(route.end[0]-route.start[0])*t,route.start[1]+(route.end[1]-route.start[1])*t];
+  const from=point(a),to=point(b);
+  assert.equal(terrainFootprintFree(outline,...to,.28),true,'liên tục dọc đường mòn '+i);
+  assert.equal(elevationStepAllowed([trail],[hill],...from,...to),true,'cao độ liên tục '+i);
+ }
+ for(let i=1;i<20;i++)for(const offset of [-.85,0,.85]){
+  const t=i/20,x=route.start[0]+(route.end[0]-route.start[0])*t,y=route.start[1]+(route.end[1]-route.start[1])*t;
+  const dx=route.end[0]-route.start[0],dy=route.end[1]-route.start[1],len=Math.hypot(dx,dy);
+  const px=x-dy/len*offset,py=y+dx/len*offset;
+  const [sx,sy]=project(px,py),z=hillSurfaceHeight(hill,x,y);
+  const hit=pickPlanarWalk(sx,sy-z*unit,worldAt,project,unit,[trail],[hill]);
+  assert.ok(hit&&Math.hypot(hit.x-px,hit.y-py)<.5,'nhấp trên đoạn '+i+' mép '+offset);
+  assert.equal(hit.piece,trail,'ưu tiên mặt đường đang hiển thị');
+  assert.equal(terrainFootprintFree(outline,hit.x,hit.y,.28),true,'đoạn '+i+' phải đi được');
+ }
+});
+
 test('bản đồ lưu hình mẫu lệch tuyến vẫn đi và đứng đúng trên bậc thang thật',()=>{
  const hill={id:'h',loops:[rect(4,4,24,24)],height:20,layer:2};
  const route=autoHillRoute([hill],[14,22],3,[30,30]);
