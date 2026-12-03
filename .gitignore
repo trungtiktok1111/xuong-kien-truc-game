@@ -3,6 +3,8 @@ dist/
 release/
 index.html
 *.png
+!demo-wuxia/*.png
+!demo-wuxia/index.html
 *.zip
 *.rar
 .superpowers/

@@ -1,0 +1,14 @@
+{
+  "format": "wuxia-isometric-calibration-draft-1",
+  "status": "draft; visual integration only",
+  "grid": {"columns": 10, "rows": 8, "top_face_px": [128, 64], "projection": "orthographic 2:1", "slab_visible_side_px": 14},
+  "max_zoom_target": 3,
+  "assets": [
+    {"id":"ground-stone-slab-01","file":"stone.png","visible_scene_px":[128,78],"top_face_px":[128,64],"footprint_cells":[1,1],"anchor":"top-face center","layer":"ground","status":"draft; seam and colored edge unverified"},
+    {"id":"pavilion-small-01","file":"pavilion.png","visible_scene_px":[461,346],"footprint_cells":[4,3],"anchor":"center of base","layer":"building","occlusion":"roof split needed","collision":"not implemented","status":"draft"},
+    {"id":"bamboo-clump-01","file":"bamboo.png","visible_scene_px":[702,768],"footprint_cells":[2,2],"anchor":"center of trunk base","layer":"foliage","occlusion":"front foliage split needed","collision":"trunks not defined","status":"draft; fringe needs review"},
+    {"id":"character-standard-01","file":"hero.png","visible_scene_px":[186,192],"footprint_cells":[0.5,0.5],"anchor":"midpoint of feet","layer":"actor","animation":"not provided","status":"draft"},
+    {"id":"one-handed-sword-01","file":"sword.png","visible_scene_px":[115,58],"footprint_cells":null,"anchor":"ground placement","layer":"prop","collision":"not defined","status":"draft; background haze needs review"}
+  ],
+  "checks": {"tile_seam":"not checked","image_alpha":"channel present; edges not approved","collision":"not implemented","occlusion":"not implemented","maximum_zoom_3x":"native detail not verified"}
+}
