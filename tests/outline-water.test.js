@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,drawRaisedHillCollision,drawElevatedReach,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,elevationStepAllowed,stairTreadElevation,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,walkPieceLoops,walkApproachLoops,hillCorridor,hillSurfaceHeight,hillSummitZones,hillSummitMarkers,drawSummitMarkers,upperHillLanding,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk,pickPlanarWalk,hillScreenOccludesGround,bridgeMaterials,bridgeHeightAt} from '../src/outlineWater.js';
+import {rasterWater,waterZonesFromPieces,hillZonesFromPieces,hillRegionsFromPieces,hillContours,drawRaisedHills,drawRaisedHillCollision,drawElevatedReach,hillCoversWall,hillHeight,roundedHillLoop,collisionOverlayMask,drawRegionCollision,drawHillCollision,fullCollisionTile,elevationWalkMask,elevationAt,elevationStepAllowed,stairTreadElevation,drawElevationPiece,autoHillRoute,pointInRegions,layerAt,stairFootForeground,walkPieceLoops,walkApproachLoops,hillCorridor,hillSurfaceHeight,hillSummitZones,hillSummitMarkers,drawSummitMarkers,upperHillLanding,restoreElevationWalkBlocks,terrainNavigation,terrainFootprintFree,pickElevatedWalk,pickPlanarWalk,hillScreenOccludesGround,bridgeMaterials,bridgeHeightAt} from '../src/outlineWater.js';
 import {rasterOutline,mapCollision} from '../src/mapCollision.js';
 
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
@@ -215,6 +215,14 @@ test('nhân vật đi theo bậc từ chân đồi, qua mặt đỉnh bằng và
   const [sx,sy]=project(...point),picked=pickElevatedWalk(sx,sy-22*3,worldAt,project,3,[...stairs,bridge],hills);
   assert.ok(picked&&Math.hypot(picked.x-point[0],picked.y-point[1])<.1,'nhấp trên mặt cao chọn đúng tọa độ đi');
  }
+});
+
+test('nhân vật ở chân cầu thang phía gần camera được vẽ trước bậc',()=>{
+ const stair={operation:'stair',route:[[10,20],[10,10]],width:3,layer:2};
+ assert.equal(stairFootForeground([stair],10,21.8),2);
+ assert.equal(stairFootForeground([stair],12,21.8),0,'ngoài mép thang không được ưu tiên');
+ assert.equal(stairFootForeground([stair],10,23),0,'xa chân thang không được ưu tiên');
+ assert.equal(stairFootForeground([{...stair,route:[[10,10],[10,20]]}],10,9),0,'thang phía sau đồi vẫn che đúng');
 });
 
 test('bản đồ lưu hình mẫu lệch tuyến vẫn đi và đứng đúng trên bậc thang thật',()=>{
