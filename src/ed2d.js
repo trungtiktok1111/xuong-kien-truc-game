@@ -192,7 +192,35 @@ export function init2D(root,A){
     const order=g=>ANGQ()?g.yb:g.xc+g.yb;
     const GR=pieces(2).sort((a,b)=>order(a)-order(b)),OV=pieces(3).sort((a,b)=>order(a)-order(b));
     isoK=key;return isoC={gnd,CQ,SL,GR,OV,legacyRoofs};}
-  function drawIso(){const AG=ANGQ();if(AG&&angN!==sheets.length){angN=sheets.length;ensureAngle(sheets).then(m=>{isoK='';dirty=true;if(m&&m.length)toast('Chưa có bộ Angle cho: '+m.join(', ')+' — phần đó sẽ không hiện ở chiếu Angle');});}
+  const wuxiaImages={};
+  async function loadWuxiaImages(){
+    await Promise.all(['stone','pavilion','bamboo','hero','sword'].map(key=>new Promise((resolve,reject)=>{
+      if(wuxiaImages[key]?.complete&&wuxiaImages[key].naturalWidth){resolve();return;}
+      const image=new Image();image.onload=()=>{wuxiaImages[key]=image;dirty=true;resolve();};
+      image.onerror=()=>reject(new Error('Không nạp được '+key+'.png'));
+      image.src='./demo-wuxia/'+key+'.png';
+    })));
+  }
+  function drawWuxiaSample(){
+    const S=CELL*view.z;
+    isoHB=[];
+    for(let sum=0;sum<M.w+M.h;sum++)for(let x=0;x<M.w;x++){
+      const y=sum-x;if(y<0||y>=M.h)continue;
+      const [px,py]=g2s(x+.5,y+.5),img=wuxiaImages.stone;
+      if(img?.naturalWidth){cx.imageSmoothingEnabled=true;cx.drawImage(img,px-S,py-S/2,2*S,1.21875*S);}
+    }
+    const order={pavilion:1,bamboo:2,hero:3,sword:4};
+    for(const e of M.ents.filter(e=>e.t==='deco').slice().sort((a,b)=>a.x+a.y-b.x-b.y||order[a.assetKey]-order[b.assetKey])){
+      const img=wuxiaImages[e.assetKey];if(!img?.naturalWidth)continue;
+      const [x,y]=g2s(e.x+1,e.y+1),height=({pavilion:5.4,bamboo:12,hero:3,sword:.9})[e.assetKey]*S;
+      const width=height*img.naturalWidth/img.naturalHeight;
+      cx.imageSmoothingEnabled=true;cx.drawImage(img,x-width/2,y-height,width,height);
+      const hit={e,r:[x-width/2,y-height,x+width/2,y],f:[e.x,e.y,e.x+1,e.y+1]};isoHB.push(hit);
+      if(e.id===selId){cx.strokeStyle='#ffd24a';cx.lineWidth=2;cx.strokeRect(...[hit.r[0],hit.r[1],width,height]);}
+    }
+    cx.imageSmoothingEnabled=false;
+  }
+  function drawIso(){if(M.cfg.assetDraft){drawWuxiaSample();return;}const AG=ANGQ();if(AG&&angN!==sheets.length){angN=sheets.length;ensureAngle(sheets).then(m=>{isoK='';dirty=true;if(m&&m.length)toast('Chưa có bộ Angle cho: '+m.join(', ')+' — phần đó sẽ không hiện ở chiếu Angle');});}
     const B=isoBuild(),S=CELL*view.z,w=cv.clientWidth,h=cv.clientHeight,O=g2s(0,0),sc=S/.75;
     const geo=outline2D(M.cfg.outline,AG,renderWallEnts());
     const hillZones=M.cfg.outline?.hillZones||M.cfg.outline?.hillRegions?.map(region=>region.loops);
@@ -3367,6 +3395,7 @@ export function init2D(root,A){
       m.cfg.win='explore';
     }
     if(MAPS[curMap]?.cfg?.outline)M=clone(MAPS[curMap]);
+    if(M.cfg?.assetDraft)void loadWuxiaImages().then(()=>{dirty=true;draw();}).catch(console.error);
     stamp={w:1,h:1,multi:false,tiles:[0]};if(desktop())act=0;draw();
     // Optional network packs must not delay the first usable map.
     void (async()=>{
@@ -4566,6 +4595,7 @@ export function init2D(root,A){
     .flatMap(layer=>(layer.assets||(layer.asset?[layer.asset]:[])).map(asset=>typeof asset==='string'?layer.source:asset.source||layer.source)));
   async function openWuxiaCourtyard(){
     await ready;
+    await loadWuxiaImages();
     const files=[['stone','Phiến đá dày'],['pavilion','Tiểu đình'],['bamboo','Bụi trúc'],['hero','Kiếm khách'],['sword','Kiếm rơi']];
     const readyAssets=[];
     for(const [key,label] of files){
@@ -4582,10 +4612,10 @@ export function init2D(root,A){
     const map=newMap(10,8);map.name='Sân thử võ hiệp · 128×64';map.cfg={...defCfg(),view:'iso',proj:'iso',smooth:false,win:'explore',assetDraft:true};
     const id=idx=>enc(previous+idx,0);
     map.layers[0].fill(id(0));
-    const prop=(idx,label,x,y,sc,zb,extra={})=>({id:'wuxia-demo-'+idx,t:'deco',name:label,x,y,tile:{sid:previous+idx,idx:0},sceneLayer:2,placedProp:true,propProjection:'iso',sc,sizeBase:sc,walk:!zb,zb:zb||undefined,spriteBounds:[0,0,1,1],...extra});
-    map.ents=[prop(1,'Tiểu đình',1,1,5.4,[-1.5,-1,4,3]),prop(2,'Bụi trúc',6,0,9,[-.4,-.4,.8,.8]),prop(3,'Kiếm khách',4,5,2.25,[-.2,-.2,.4,.4]),prop(4,'Kiếm rơi',7,5,1.35,null)];
+    const prop=(idx,label,x,y,sc,zb,extra={})=>({id:'wuxia-demo-'+idx,t:'deco',name:label,assetKey:files[idx][0],x,y,tile:{sid:previous+idx,idx:0},sceneLayer:2,placedProp:true,propProjection:'iso',sc,sizeBase:sc,walk:!zb,zb:zb||undefined,spriteBounds:[0,0,1,1],...extra});
+    map.ents=[prop(1,'Tiểu đình',1,1,5.4,[-1.5,-1,4,3]),prop(2,'Bụi trúc',6,5,9,[-.4,-.4,.8,.8]),prop(3,'Kiếm khách',4,5,2.25,[-.2,-.2,.4,.4]),prop(4,'Kiếm rơi',7,5,1.35,null)];
     syncCur();MAPS.push(clone(map));curMap=MAPS.length-1;M=clone(map);undo=[];redo=[];selId=null;grid=true;vis[0]=vis[2]=1;
-    after();fit();draw();await save();useTool('obj');toast('Đã mở sân thử ngay trong Ráp Cảnh 2D. Chọn vật để di chuyển.');
+    after();fit();view.z*=.72;view.x=cv.clientWidth/2-(cv.clientWidth/2-view.x)*.72;view.y=cv.clientHeight/2-(cv.clientHeight/2-view.y)*.72;draw();await save();useTool('obj');toast('Đã mở sân thử ngay trong Ráp Cảnh 2D. Chọn vật để di chuyển.');
   }
   const api={ready,openWuxiaCourtyard,showAssembly(){useTool('inventory');},applySceneMaterials,materialMapIndex:()=>curMap,startMaterialDrag,endMaterialDrag(){if(materialDrag){materialDrag=null;setMaterialAnchor(null);}},installDirectionalSet,armCharacterPlacement,setAnimationScale,mapConnectionBox,outlineConnectionTargets,outlinePlayData,showStockScenes,exportPNG,outlineGridBounds,applyOutline,replaceWithOutlineMap,newOutlineMap,resizeOutlineGrid,outlineLayerChoices,outlineUsedSources,outlinePackSources:stockPackList,clearOutline,readProject,restoreProject,startSample,builtinOutlineSample,setProjectMeta,fit,show(){dirty=true;setTimeout(fit,30);},setCameraZoom(value,index=curMap){const map=MAPS[index];if(!map||!Number.isFinite(value))return;map.cfg.cameraZoom=value;if(index===curMap)M.cfg.cameraZoom=value;after();save();},gameData,sheets:()=>sheets,map:()=>M,hasClip:()=>!!clip};
   return api;
