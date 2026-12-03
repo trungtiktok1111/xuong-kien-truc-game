@@ -209,7 +209,7 @@ export function pickElevatedWalk(screenX,screenY,worldAt,project,unit,pieces=[],
     const q=worldAt(screenX,screenY+height*unit);
     const t=((q.x-a[0])*dx+(q.y-a[1])*dy)/length2;
     if(t<i/count-1e-4||t>(i+1)/count+1e-4||!pointInRegions([q.x,q.y],[loops]))continue;
-    choices.push({x:q.x,y:q.y,height});
+    choices.push({x:q.x,y:q.y,height,piece});
    }
    continue;
   }
@@ -235,7 +235,7 @@ export function pickElevatedWalk(screenX,screenY,worldAt,project,unit,pieces=[],
      const x=ids.reduce((sum,j,k)=>sum+vertices[j][0]*weights[k],0);
      const y=ids.reduce((sum,j,k)=>sum+vertices[j][1]*weights[k],0);
      if(!pointInRegions([x,y],[loops]))continue;
-     choices.push({x,y,height:ids.reduce((sum,j,k)=>sum+(j<2?z0:z1)*weights[k],0)});
+     choices.push({x,y,height:ids.reduce((sum,j,k)=>sum+(j<2?z0:z1)*weights[k],0),piece});
     }
    }
    continue;
@@ -247,7 +247,9 @@ export function pickElevatedWalk(screenX,screenY,worldAt,project,unit,pieces=[],
   }
   check(height,loops);
  }
- return choices.sort((a,b)=>b.height-a.height)[0]||null;
+ // Routed surfaces are painted over the hillside and summit. If their screen
+ // polygons overlap, use the surface the player actually sees and clicked.
+ return choices.sort((a,b)=>Number(!!b.piece?.route)-Number(!!a.piece?.route)||b.height-a.height)[0]||null;
 }
 
 export function hillScreenOccludesGround(screenX,screenY,regions,project,unit){
