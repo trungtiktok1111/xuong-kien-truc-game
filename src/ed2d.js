@@ -4579,7 +4579,7 @@ export function init2D(root,A){
       await loadSheet(sheet);readyAssets.push(sheet);
     }
     const previous=sheets.length;sheets.push(...readyAssets);
-    const map=newMap(10,8);map.name='Sân thử võ hiệp · 128×64';map.cfg={...defCfg(),proj:'iso',smooth:false,win:'explore',assetDraft:true};
+    const map=newMap(10,8);map.name='Sân thử võ hiệp · 128×64';map.cfg={...defCfg(),view:'iso',proj:'iso',smooth:false,win:'explore',assetDraft:true};
     const id=idx=>enc(previous+idx,0);
     map.layers[0].fill(id(0));
     const prop=(idx,label,x,y,sc,zb,extra={})=>({id:'wuxia-demo-'+idx,t:'deco',name:label,x,y,tile:{sid:previous+idx,idx:0},sceneLayer:2,placedProp:true,propProjection:'iso',sc,sizeBase:sc,walk:!zb,zb:zb||undefined,spriteBounds:[0,0,1,1],...extra});
