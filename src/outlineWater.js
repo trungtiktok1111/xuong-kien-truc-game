@@ -94,6 +94,22 @@ export function walkApproachLoops(piece){
  return [hillCorridor([[a[0]-dx/len,a[1]-dy/len],b],Math.max(1,+piece.width||3))];
 }
 
+// Only affects paint order. A sprite standing at the foot extends upward over
+// the staircase even while its collision point is still on the ground.
+export function stairFootForeground(pieces,x,y,angled=false){
+ for(const piece of pieces||[]){
+  if(!['stair','trail'].includes(piece.operation)||!piece.route)continue;
+  const [a,b]=piece.route,dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy)||1;
+  const forward=((x-a[0])*dx+(y-a[1])*dy)/length;
+  const sideways=Math.abs((x-a[0])*dy-(y-a[1])*dx)/length;
+  const depth=([px,py])=>angled?py:px+py;
+  if(depth(a)<=depth(b)||forward< -2.5||forward>0.35||
+     sideways>Math.max(1,+piece.width||3)/2+0.35||depth([x,y])<depth(a)-0.3)continue;
+  return Math.max(2,+piece.layer||2);
+ }
+ return 0;
+}
+
 export function elevationWalkMask(pieces,w,h,hills=[]){
  return rasterWater(elevationWalkZones(pieces,hills),w,h);
 }
