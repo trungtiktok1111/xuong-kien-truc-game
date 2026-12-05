@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {outline2D,stoneWall,wallModuleFacing} from '../src/outline2d.js';
+import {outline2D,wallFaceCrop} from '../src/outline2d.js';
 
 function polygon(n,r){
  return Array.from({length:n},(_,i)=>{
@@ -46,20 +46,9 @@ test('outline2D sets wall.material only on the overridden run\'s segments',()=>{
  assert.ok(withOverride.walls.some(w=>w.material===undefined));
 });
 
-test('wall blocks preserve their vertical faces while the opposite isometric diagonal mirrors',()=>{
- const project=(x,y)=>[(x-y)*40,(x+y)*20];
- const east={a:[0,0],b:[2,0]},south={a:[0,0],b:[0,2]};
- assert.equal(wallModuleFacing(east,project),-1);
- assert.equal(wallModuleFacing(south,project),1);
- const mirrors=[],draws=[];
- const cx={save(){},restore(){},translate(){},scale(...args){mirrors.push(args);},drawImage(...args){draws.push(args);}};
- const module={sheetData:{img:{},tw:64,cols:1},bodyHeight:2,aspect:.5,bounds:[0,0,1,1]};
- const geometry={front:2,rear:2};
- stoneWall(cx,{...east,phase:0,height:2,thickness:.24,inward:[0,1],joinStart:true,joinEnd:true},project,40,1000,1000,geometry,{modules:[module]});
- assert.equal(mirrors.length,draws.length);
- assert.ok(mirrors.every(([x,y])=>x===-1&&y===1));
- mirrors.length=0;draws.length=0;
- stoneWall(cx,{...south,phase:0,height:2,thickness:.24,inward:[1,0],joinStart:true,joinEnd:true},project,40,1000,1000,geometry,{modules:[module]});
- assert.ok(draws.length>2);
- assert.equal(mirrors.length,0);
+test('wall masonry samples a fully covered face instead of repeating transparent block silhouettes',()=>{
+ const w=10,h=16,alpha=new Uint8ClampedArray(w*h*4);
+ for(let x=2;x<8;x++)for(let y=1+x%3;y<15-x%2;y++)alpha[(y*w+x)*4+3]=255;
+ assert.deepEqual(wallFaceCrop(alpha,w,h,2,8),[2,3,6,11]);
+ assert.equal(wallFaceCrop(alpha,w,h,0,10),null);
 });
