@@ -147,6 +147,15 @@ export function wallSurface(wall,project,unit,geometry){
  return {front:near?first:second,back:near?second:first,high};
 }
 
+// Keep the block upright while aligning its horizontal axis to the actual wall
+// edge in the current projection. Rotating the canvas would tip the whole block.
+export function wallModuleFrame(wall,project,unit){
+ const dx=wall.b[0]-wall.a[0],dy=wall.b[1]-wall.a[1],length=Math.hypot(dx,dy);
+ if(!length||!unit)return null;
+ const p=project(...wall.a),q=project(wall.a[0]+dx/length,wall.a[1]+dy/length);
+ return [(q[0]-p[0])/unit,(q[1]-p[1])/unit];
+}
+
 export function stoneWall(cx,wall,project,unit,w,h,geometry,texture=null,sheets=null){
  if(wall.removed)return;
  if(wall.material&&sheets){
@@ -169,14 +178,27 @@ export function stoneWall(cx,wall,project,unit,w,h,geometry,texture=null,sheets=
   const length=Math.hypot(wall.b[0]-wall.a[0],wall.b[1]-wall.a[1]);
   const phase=wall.phase||0,end=phase+length;
   // Calibrate each construction block to the wall height and anchor-derived width.
-  // Use one shared pitch to keep the sequence regular, and modestly widen narrow
-  // pieces to close seams. Sprites stay upright: rotating the image tilts its axis.
+  // Use one shared pitch to keep the sequence regular. The artwork's vertical
+  // axis remains upright while its width follows each edge of the enclosure.
   const targetHigh=high/unit,widths=modules.map(module=>{
    const body=Math.max(.05,module.bodyHeight||1),scale=targetHigh/body;
    return Math.max(.08,body*(module.aspect||.55)*scale,(wall.thickness??WALL_THICKNESS)*1.1);
   });
   const sortedWidths=[...widths].sort((a,b)=>a-b),blockWidth=sortedWidths[Math.floor(sortedWidths.length/2)];
   const pitch=Math.max(.08,blockWidth*.72);
+  const frame=wallModuleFrame(wall,project,unit);
+  if(!frame)return;
+  const drawModule=(moduleIndex,x,y,corner=false)=>{
+    const module=modules[moduleIndex],sheet=module.sheetData,tw=sheet.tw,step=tw+(sheet.margin||0),idx=0;
+    const cols=sheet.cols||1,sx=(idx%cols)*step,sy=Math.floor(idx/cols)*step,bounds=module.bounds||[0,0,1,1];
+    const sw=(bounds[2]-bounds[0])*tw,sh=(bounds[3]-bounds[1])*tw;
+    const setback=corner?0:Math.max(wall.thickness??WALL_THICKNESS,widths[moduleIndex]*.8)/2;
+    const [nx,ny]=wall.inward||[0,0], [px,py]=project(x+nx*setback,y+ny*setback);
+    const dw=Math.max(widths[moduleIndex],pitch)*unit*(corner?1.35:1.12),dh=targetHigh*unit;
+    cx.save();cx.translate(px,py);cx.transform(frame[0],frame[1],0,1,0,0);
+    cx.drawImage(sheet.img,sx+bounds[0]*tw,sy+bounds[1]*tw,sw,sh,-dw/2,-dh,dw,dh);
+    cx.restore();
+  };
   {
    const first=Math.ceil((phase-pitch*.5)/pitch);
    for(let n=first;;n++){
@@ -186,19 +208,14 @@ export function stoneWall(cx,wall,project,unit,w,h,geometry,texture=null,sheets=
     const t=(center-phase)/Math.max(.001,length);
     if(t<0||t>1)continue;
     const moduleIndex=((Math.floor(center/pitch)%modules.length)+modules.length)%modules.length;
-    const module=modules[moduleIndex];
     const x=wall.a[0]+(wall.b[0]-wall.a[0])*t,y=wall.a[1]+(wall.b[1]-wall.a[1])*t;
-    const [nx,ny]=wall.inward||[0,0];
-    const setback=Math.max(wall.thickness??WALL_THICKNESS,widths[moduleIndex]*.8)/2;
-    const [px,py]=project(x+nx*setback,y+ny*setback),sheet=module.sheetData,tw=sheet.tw,step=tw+(sheet.margin||0),idx=0;
-    const cols=sheet.cols||1,sx=(idx%cols)*step,sy=Math.floor(idx/cols)*step,bounds=module.bounds||[0,0,1,1];
-    const sw=(bounds[2]-bounds[0])*tw,sh=(bounds[3]-bounds[1])*tw;
-    const dw=Math.max(widths[moduleIndex],pitch)*unit*1.12,dh=targetHigh*unit;
-    cx.save();cx.translate(px,py);
-    cx.drawImage(sheet.img,sx+bounds[0]*tw,sy+bounds[1]*tw,sw,sh,-dw/2,-dh,dw,dh);
-    cx.restore();
+    drawModule(moduleIndex,x,y);
    }
   }
+  // The inward offsets of perpendicular edges diverge at a corner. Anchor an
+  // extra block at each real vertex to bridge that seam, never at render splits.
+  if(wall.joinStart)drawModule(0,...wall.a,true);
+  if(wall.joinEnd)drawModule(0,...wall.b,true);
   return;
  }
  if(textured){
