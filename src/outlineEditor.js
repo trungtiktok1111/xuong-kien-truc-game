@@ -1661,26 +1661,27 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
  function syncLayer(control){
   const {items,loading,ids,trial}=control;
   control.prev.disabled=control.next.disabled=loading||!items.length;
-  control.clear.disabled=loading||!ids.length;
+  control.clear.disabled=!ids.length;
   control.search.disabled=loading;
   control.allImages.disabled=!control.source.options.length;
   control.keep.hidden=control.restore.hidden=!trial;
   control.keep.disabled=ids.includes(trial);
   control.summary.textContent=ids.length?'Chọn ảnh · '+ids.length+' mảnh':'Chọn mảnh bằng hình';
-  control.selected.replaceChildren(...(trial?[trial]:dock&&['props','house'].includes(control.key)?ids:ids.slice(0,4)).map(id=>{
+  control.selected.replaceChildren(...(trial?[trial]:ids).map(id=>{
    const key=splitAssetToken(id),item=items.find(a=>a.id===id)||(()=>{
     if(!key)return null;
     const cached=control.catalogs.get(key.source)?.items?.find(a=>a.id===key.id);
     return cached?{...cached,source:key.source,assetId:key.id,id,packageName:sourceTitle(control,key.source)}:null;
    })();
-   if(!item)return el('span',{class:'hint'},'Cần chọn lại hoặc nạp ZIP');
-   if(!dock||!['props','house'].includes(control.key)||trial)return thumbFor(control,item,false);
-   const card=el('button',{class:'b outline-drag-item',type:'button',draggable:'true',
-    title:'Nhấp để bỏ chọn · Kéo để đặt · Shift+nhấp để chọn nhiều ảnh',
-    'aria-label':'Bỏ chọn '+item.label,'aria-pressed':String(control.dragIds.has(id))},
-    thumbFor(control,item,false),el('span',{class:'outline-drag-remove','aria-hidden':'true'},'×'));
+   if(trial)return item?thumbFor(control,item,false):el('span',{class:'hint'},'Cần chọn lại hoặc nạp ZIP');
+   const canDrag=dock&&['props','house'].includes(control.key);
+   const card=el('button',{class:'b outline-drag-item'+(canDrag?'':' outline-selected-remove'),type:'button',draggable:String(!!canDrag),
+    title:canDrag?'Nhấp để bỏ chọn · Kéo để đặt · Shift+nhấp để chọn nhiều ảnh':'Nhấp để bỏ chọn',
+    'aria-label':'Bỏ chọn '+(item?.label||'mảnh chưa nạp'),'aria-pressed':String(control.dragIds.has(id))},
+    item?thumbFor(control,item,false):el('span',{class:'hint'},'Cần nạp lại ZIP'),
+    el('span',{class:'outline-drag-remove','aria-hidden':'true'},'×'));
    card.onclick=event=>{
-    if(event.shiftKey||event.ctrlKey||event.metaKey){
+    if(canDrag&&(event.shiftKey||event.ctrlKey||event.metaKey)){
      if(control.dragIds.has(id))control.dragIds.delete(id);else control.dragIds.add(id);
      card.setAttribute('aria-pressed',String(control.dragIds.has(id)));
      return;
@@ -1689,13 +1690,13 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
     control.dragIds.delete(id);
     syncLayer(control);
    };
-   card.ondragstart=event=>{
+   if(canDrag&&item)card.ondragstart=event=>{
     const ids=control.dragIds.has(id)?control.ids.filter(token=>control.dragIds.has(token)):[id];
     const assets=ids.map(splitAssetToken).filter(Boolean);
     editor.startMaterialDrag(event,{role:control.key,anchor:control.dragAnchor??4,assets,style:surfaceStyle(),files:new Map(outlineZipFiles),
      scales:Object.fromEntries(assets.map(({source})=>[source,layerScale(control,source)]))});
    };
-   card.ondragend=()=>editor.endMaterialDrag();
+   if(canDrag&&item)card.ondragend=()=>editor.endMaterialDrag();
    for(const img of card.querySelectorAll('img'))img.draggable=false;
    return card;
   }));
