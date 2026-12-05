@@ -1,6 +1,36 @@
 import {WALL_THICKNESS,outlineSupports,outlineWallRuns,wallRuns,wallSpan} from './wall2d.js';
 import {DEFAULT_OUTLINE_WALL_HEIGHT} from './outlineGrid.js';
 const cached=new WeakMap();
+const wallFaceTextures=new WeakMap();
+// Find an opaque rectangular part of the selected block's masonry face. The
+// original sprite is an isometric object; repeating it as a billboard leaves
+// pillar-shaped gaps on the wall's other diagonal.
+export function wallFaceCrop(alpha,width,height,left,right){
+ let top=0,bottom=height;
+ for(let x=left;x<right;x++){
+  let first=height,last=-1;
+  for(let y=0;y<height;y++)if(alpha[(y*width+x)*4+3]>16){first=y;break;}
+  for(let y=height-1;y>=first;y--)if(alpha[(y*width+x)*4+3]>16){last=y;break;}
+  top=Math.max(top,first);bottom=Math.min(bottom,last+1);
+ }
+ return bottom-top>=8?[left,top,right-left,bottom-top]:null;
+}
+function wallFaceTexture(module){
+ const image=module.sheetData.img;
+ if(wallFaceTextures.has(image))return wallFaceTextures.get(image);
+ let face=null;
+ try{
+  const tw=module.sheetData.tw,b=module.bounds||[0,0,1,1];
+  const left=Math.max(0,Math.floor((b[0]+(b[2]-b[0])*.34)*tw));
+  const right=Math.min(tw,Math.ceil((b[0]+(b[2]-b[0])*.78)*tw));
+  const source=document.createElement('canvas');source.width=source.height=tw;
+  const ctx=source.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(image,0,0,tw,tw);
+  const crop=wallFaceCrop(ctx.getImageData(0,0,tw,tw).data,tw,tw,left,right);
+  if(crop){face=document.createElement('canvas');face.width=crop[2];face.height=crop[3];face.getContext('2d').drawImage(source,...crop,0,0,crop[2],crop[3]);}
+ }catch{/* A missing or unreadable image uses the ordinary masonry wall. */}
+ wallFaceTextures.set(image,face);return face;
+}
 export function outlineWallImage(outline,sheets){
  const names=outline?.wallMaterials||(outline?.wallMaterial?[outline.wallMaterial]:[]);
  const images=names.map(name=>sheets.find(sheet=>sheet?.name===name)?.img).filter(Boolean);
@@ -147,13 +177,6 @@ export function wallSurface(wall,project,unit,geometry){
  return {front:near?first:second,back:near?second:first,high};
 }
 
-// Mirror the native isometric artwork for the other wall diagonal. A rotation
-// or shear tips the brick's vertical faces and destroys its drawn perspective.
-export function wallModuleFacing(wall,project){
- const p=project(...wall.a),q=project(...wall.b);
- return (q[0]-p[0])*(q[1]-p[1])>0?-1:1;
-}
-
 export function stoneWall(cx,wall,project,unit,w,h,geometry,texture=null,sheets=null){
  if(wall.removed)return;
  if(wall.material&&sheets){
@@ -169,59 +192,16 @@ export function stoneWall(cx,wall,project,unit,w,h,geometry,texture=null,sheets=
  cx.lineWidth=.55;
  const modules=texture?.modules||[];
  const moduleWall=modules.length>0&&wall.phase!==undefined;
+ const moduleFace=moduleWall?wallFaceTexture(modules[0]):null;
  const textured=!moduleWall&&texture&&wall.phase!==undefined;
- if(moduleWall){
-  // The selected objects are the perimeter wall itself; omit the ordinary wall
-  // faces and corner caps so assets do not become decoration on a backing wall.
-  const length=Math.hypot(wall.b[0]-wall.a[0],wall.b[1]-wall.a[1]);
-  const phase=wall.phase||0,end=phase+length;
-  // Calibrate each construction block to the wall height and anchor-derived width.
-  // Use one shared pitch to keep the sequence regular. Mirror artwork on the
-  // opposite isometric diagonal while preserving its native proportions.
-  const targetHigh=high/unit,widths=modules.map(module=>{
-   const body=Math.max(.05,module.bodyHeight||1),scale=targetHigh/body;
-   return Math.max(.08,body*(module.aspect||.55)*scale,(wall.thickness??WALL_THICKNESS)*1.1);
-  });
-  const sortedWidths=[...widths].sort((a,b)=>a-b),blockWidth=sortedWidths[Math.floor(sortedWidths.length/2)];
-  const pitch=Math.max(.08,blockWidth*.72);
-  const facing=wallModuleFacing(wall,project);
-  const drawModule=(moduleIndex,x,y,corner=false)=>{
-    const module=modules[moduleIndex],sheet=module.sheetData,tw=sheet.tw,step=tw+(sheet.margin||0),idx=0;
-    const cols=sheet.cols||1,sx=(idx%cols)*step,sy=Math.floor(idx/cols)*step,bounds=module.bounds||[0,0,1,1];
-    const sw=(bounds[2]-bounds[0])*tw,sh=(bounds[3]-bounds[1])*tw;
-    const setback=corner?0:Math.max(wall.thickness??WALL_THICKNESS,widths[moduleIndex]*.8)/2;
-    const [nx,ny]=wall.inward||[0,0], [px,py]=project(x+nx*setback,y+ny*setback);
-    const dw=Math.max(widths[moduleIndex],pitch)*unit*(corner?1.35:1.12),dh=targetHigh*unit;
-    cx.save();cx.translate(px,py);if(facing<0)cx.scale(-1,1);
-    cx.drawImage(sheet.img,sx+bounds[0]*tw,sy+bounds[1]*tw,sw,sh,-dw/2,-dh,dw,dh);
-    cx.restore();
-  };
-  {
-   const first=Math.ceil((phase-pitch*.5)/pitch);
-   for(let n=first;;n++){
-    const center=(n+.5)*pitch;
-    if(center>=end)break;
-    if(center<phase||center>=end)continue;
-    const t=(center-phase)/Math.max(.001,length);
-    if(t<0||t>1)continue;
-    const moduleIndex=((Math.floor(center/pitch)%modules.length)+modules.length)%modules.length;
-    const x=wall.a[0]+(wall.b[0]-wall.a[0])*t,y=wall.a[1]+(wall.b[1]-wall.a[1])*t;
-    drawModule(moduleIndex,x,y);
-   }
-  }
-  // The inward offsets of perpendicular edges diverge at a corner. Anchor an
-  // extra block at each real vertex to bridge that seam, never at render splits.
-  if(wall.joinStart)drawModule(0,...wall.a,true);
-  return;
- }
- if(textured){
+ if(textured||moduleFace){
   const span=Math.hypot(wall.a[0]-wall.b[0],wall.a[1]-wall.b[1]);
   const phase=wall.phase%1;
   cx.save();
   cx.transform((a-x)/span,(b-y)/span,0,high,x,y-high);
   cx.beginPath();cx.rect(0,0,span,1);cx.clip();
   cx.imageSmoothingEnabled=true;
-  for(let u=-phase;u<span;u++)cx.drawImage(texture,u,0,1,1);
+  for(let u=-phase;u<span;u++)cx.drawImage(moduleFace||texture,u,0,1,1);
   if(wall.near){cx.fillStyle='rgba(37,25,12,.19)';cx.fillRect(0,0,span,1);}
   cx.restore();
  }else for(let i=0;i<3;i++){
@@ -229,13 +209,13 @@ export function stoneWall(cx,wall,project,unit,w,h,geometry,texture=null,sheets=
   const n=high*i/3,m=high*(i+1)/3;
   face(cx,[[x,y-n],[a,b-n],[a,b-m],[x,y-m]],palette[(i+(wall.i%17===0?1:0))%3],i?'#424d49':'#2e3b3a');
  }
- face(cx,[...front,...back.slice().reverse()].map(([px,py])=>[px,py-high]),textured?'#c8af88':wall.near?'#8d8d76':'#818679');
+ face(cx,[...front,...back.slice().reverse()].map(([px,py])=>[px,py-high]),textured||moduleFace?'#c8af88':wall.near?'#8d8d76':'#818679');
  // Close only real corners. This overlaps the two adjoining wall ends and hides
  // triangular cracks without drawing seams at the short render subdivisions.
  if(wall.joinStart||wall.joinEnd){
   const p=wall.joinStart?front[0]:front[1],[x0,y0]=p;
   const r=(wall.thickness??WALL_THICKNESS)*unit*.56;
-  const color=moduleWall?'#806246':textured?'#c8af88':wall.near?'#8d8d76':'#818679';
+  const color=textured||moduleFace?'#c8af88':wall.near?'#8d8d76':'#818679';
   cx.save();cx.fillStyle=color;cx.beginPath();cx.ellipse(x0,y0-high/2,Math.max(1,r),high/2+r*.35,0,0,Math.PI*2);cx.fill();cx.restore();
  }
 }
