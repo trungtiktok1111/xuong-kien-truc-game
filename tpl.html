@@ -151,8 +151,10 @@ canvas.main{flex:1;min-height:0;min-width:0;width:100%;display:block;touch-actio
 .outline-stage input[type=search]{width:100%;min-width:0;margin-top:6px}
 .outline-pixel-report{display:grid;justify-items:center;gap:3px;font-size:.85em}
 .outline-selected{display:flex;gap:4px;flex-wrap:wrap}
-.outline-drag-item{cursor:grab;padding:2px}
+.outline-drag-item{position:relative;cursor:grab;padding:2px}
 .outline-drag-item[aria-pressed=true]{outline:2px solid #62ace6}
+.outline-drag-remove{position:absolute;right:-5px;top:-7px;display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#b63232;color:#fff;font:bold 16px/1 system-ui;box-shadow:0 1px 4px #0009;pointer-events:none}
+.outline-drag-item:hover .outline-drag-remove,.outline-drag-item:focus-visible .outline-drag-remove{background:#e04444}
 .outline-stage canvas[draggable=true]{display:block;image-rendering:pixelated;cursor:grab}
 .outline-selected .outline-thumb{width:38px;height:34px}
 .outline-gallery{max-height:300px;overflow:auto;overscroll-behavior:contain;padding:2px}
