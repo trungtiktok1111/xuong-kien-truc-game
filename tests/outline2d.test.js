@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {outline2D} from '../src/outline2d.js';
+import {outline2D,stoneWall,wallModuleFrame} from '../src/outline2d.js';
 
 function polygon(n,r){
  return Array.from({length:n},(_,i)=>{
@@ -44,4 +44,23 @@ test('outline2D sets wall.material only on the overridden run\'s segments',()=>{
  assert.equal(matching.length,8);
  assert.ok(matching.every(w=>w.a[1]===0&&w.b[1]===0));
  assert.ok(withOverride.walls.some(w=>w.material===undefined));
+});
+
+test('wall blocks follow both perpendicular isometric edges without tipping upright art',()=>{
+ const project=(x,y)=>[(x-y)*40,(x+y)*20];
+ const east={a:[0,0],b:[2,0]},south={a:[0,0],b:[0,2]};
+ assert.deepEqual(wallModuleFrame(east,project,40),[1,.5]);
+ assert.deepEqual(wallModuleFrame(south,project,40),[-1,.5]);
+ const transforms=[],draws=[];
+ const cx={save(){},restore(){},translate(){},transform(...args){transforms.push(args);},drawImage(...args){draws.push(args);}};
+ const module={sheetData:{img:{},tw:64,cols:1},bodyHeight:2,aspect:.5,bounds:[0,0,1,1]};
+ const geometry={front:2,rear:2};
+ stoneWall(cx,{...east,phase:0,height:2,thickness:.24,inward:[0,1],joinStart:true,joinEnd:true},project,40,1000,1000,geometry,{modules:[module]});
+ assert.ok(transforms.length>2);
+ assert.ok(transforms.every(([a,b,c,d])=>a===1&&b===.5&&c===0&&d===1));
+ assert.equal(transforms.length,draws.length);
+ transforms.length=0;
+ stoneWall(cx,{...south,phase:0,height:2,thickness:.24,inward:[1,0],joinStart:true,joinEnd:true},project,40,1000,1000,geometry,{modules:[module]});
+ assert.ok(transforms.length>2);
+ assert.ok(transforms.every(([a,b,c,d])=>a===-1&&b===.5&&c===0&&d===1));
 });
