@@ -1676,10 +1676,18 @@ export function openOutlineEditor(editor,initialTab='shapes',dock=null){
    if(!item)return el('span',{class:'hint'},'Cần chọn lại hoặc nạp ZIP');
    if(!dock||!['props','house'].includes(control.key)||trial)return thumbFor(control,item,false);
    const card=el('button',{class:'b outline-drag-item',type:'button',draggable:'true',
-    title:item.label,'aria-label':item.label,'aria-pressed':String(control.dragIds.has(id))},thumbFor(control,item,false));
-   card.onclick=()=>{
-    if(control.dragIds.has(id))control.dragIds.delete(id);else control.dragIds.add(id);
-    card.setAttribute('aria-pressed',String(control.dragIds.has(id)));
+    title:'Nhấp để bỏ chọn · Kéo để đặt · Shift+nhấp để chọn nhiều ảnh',
+    'aria-label':'Bỏ chọn '+item.label,'aria-pressed':String(control.dragIds.has(id))},
+    thumbFor(control,item,false),el('span',{class:'outline-drag-remove','aria-hidden':'true'},'×'));
+   card.onclick=event=>{
+    if(event.shiftKey||event.ctrlKey||event.metaKey){
+     if(control.dragIds.has(id))control.dragIds.delete(id);else control.dragIds.add(id);
+     card.setAttribute('aria-pressed',String(control.dragIds.has(id)));
+     return;
+    }
+    control.ids=control.ids.filter(token=>token!==id);
+    control.dragIds.delete(id);
+    syncLayer(control);
    };
    card.ondragstart=event=>{
     const ids=control.dragIds.has(id)?control.ids.filter(token=>control.dragIds.has(token)):[id];
