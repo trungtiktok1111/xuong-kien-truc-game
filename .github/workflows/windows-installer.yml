@@ -5,6 +5,17 @@ on:
   push:
     paths:
       - 'desktop/**'
+      - 'src/**'
+      - 'tpl.html'
+      - 'build.sh'
+      - 'assets/**'
+      - 'anim/**'
+      - 'm3d/**'
+      - 'nen/**'
+      - 'scene/**'
+      - 'scenery/**'
+      - 'vat/**'
+      - 'demo-wuxia/**'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/windows-installer.yml'

@@ -27,7 +27,7 @@
     "appId": "vn.xuongkientrucgame.desktop",
     "productName": "Xưởng Kiến Trúc Game",
     "directories": { "output": "release" },
-    "files": ["index.html", "desktop/main.cjs", "package.json"],
+    "files": ["index.html", "desktop/main.cjs", "package.json", "anim/**", "m3d/**", "nen/**", "scene/**", "scenery/**", "vat/**", "demo-wuxia/**"],
     "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
     "nsis": {
       "oneClick": false,

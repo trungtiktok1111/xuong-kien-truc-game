@@ -35,7 +35,7 @@ Dùng **Chơi thử bản nháp** để kiểm tra tuyến đi. Dùng **Tạo m�
 
 Mở **2D → Đường Bao → Tự phối vật liệu Đường Bao**. Chọn gói ZIP và mảnh ráp riêng cho từng lớp **Nền**, **Phủ nền**, **Tường bao**, **Vật dụng** và **Nhà**. Dùng **Thử lần lượt** để xem từng mảnh tương thích ngay trong bản xem trước, hoặc dùng **Trước**, **Sau** và **Bỏ qua**. Dùng **Áp dụng vào bản đồ**, **Chơi thử bản nháp** hoặc **Tạo màn mới từ hình này**. Xưởng chừa hành lang và kiểm tra va chạm khi đặt đạo cụ.
 
-**Thêm ZIP** nhận nhiều gói cùng lúc. Bản chạy từ mã nguồn GitHub dùng các bộ tích hợp và ZIP chọn từ máy. Danh mục kho gói của bản triển khai cần các tệp `dist/packs/`. Xưởng nhận diện một số tên mảnh thông dụng. Với gói có tên riêng, thêm tệp `outline-materials.json` và khai báo đường dẫn ảnh tính từ thư mục chứa tệp. Ví dụ:
+**Thêm ZIP** nhận nhiều gói cùng lúc. Bản chạy từ mã nguồn GitHub dùng các bộ tích hợp và ZIP chọn từ máy. Mã có thể đọc kho `packs/`, nhưng kho này chưa nằm trong repository. Khi thiếu kho, hãy nhập ZIP từ máy; mục Kho gói có sẵn không thể cung cấp các gói ngoài. Xưởng nhận diện một số tên mảnh thông dụng. Với gói có tên riêng, thêm tệp `outline-materials.json` và khai báo đường dẫn ảnh tính từ thư mục chứa tệp. Ví dụ:
 
 ```json
 {
@@ -167,6 +167,6 @@ nhân, hãy nhập bộ đó vào bản desktop.
 - Hình học chéo: màn hình = (ox+(x−y)·D, oy+(x+y)·D/2); neo vật thể = góc dưới ô (x+1,y+1).
 - Tô ô (công cụ Vẽ) ép sprite vào **một ô**; vật cỡ thật phải là deco (Mẫu 2D → "Đặt").
 - Thứ tự vẽ và va chạm tính theo **dấu chân** vật thể (`play2d.js`).
-- Không dùng tài nguyên Kenney hay gói bên thứ ba trong kho; người dùng tự nạp vào trình duyệt.
+- Kho có hai gói Kenney CC0 tích hợp cho dựng cảnh và sân thử; những gói bên ngoài khác do người dùng nhập từ máy.
 - Đã thử xóa viền ô nền (`derim`) nhưng làm nền xấu hơn → đã gỡ. Hướng đúng: nền liền theo tọa độ bản đồ + pha màu chỗ giáp.
-- Việc dang dở: thanh công cụ nổi (Chọn/Sao chép/Dán/Xóa), nền liền, giảm số tab, tạo nhân vật, màn 2, menu, âm thanh.
+- Các mốc V13–V15 ở trên là lịch sử phiên bản, không phải số lượng màn cộng dồn. Xem [trạng thái sản phẩm hiện tại](docs/TRANG_THAI_SAN_PHAM.md) trước khi dùng tính năng trong bản phát hành.
