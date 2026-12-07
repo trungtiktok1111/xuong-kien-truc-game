@@ -5,6 +5,7 @@ import {guideBox,appGuides} from './editorHelp.js';
 import {el,ask,yes,pickFile,saveFile,gameHTML,portableGameData,portableSheets,toast,lsGet,lsSet} from './util.js';
 import {check2D} from './check.js';
 import {play2D} from './play2d.js';
+import {openKenneyGame} from './kenneyGame.js';
 
 const action=(label,onclick)=>el('button',{class:'b',type:'button',onclick},label);
 const panel=()=>el('section',{style:'position:fixed;inset:0;z-index:190;overflow:auto;background:#101820f5;display:grid;place-items:center;padding:20px;touch-action:pan-y'});
@@ -69,6 +70,7 @@ export function openStudio(editor){
    el('div',{class:'row'},
     action('Lưu dự án',()=>saveProjectFile(editor)),
     action('Mở dự án',()=>openProjectFile(editor,refresh))),
+   el('div',{class:'row'},action('Xem mẫu kỹ thuật Kenney',()=>openKenneyGame().catch(e=>toast('Không mở được mẫu: '+e.message)))),
    el('div',{class:'row'},
     action('Kiểm toàn dự án',()=>showCheck(studioData(editor,meta))),
     action('Chơi thử',async()=>{

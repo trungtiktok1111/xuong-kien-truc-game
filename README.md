@@ -2,7 +2,7 @@
 
 ## Chơi thử sân đá Kenney
 
-Bấm **🎮 Game Kenney** trên thanh đầu trang để mở một màn chơi nhỏ ráp từ các PNG
+Mở **Dự án game → Xem mẫu kỹ thuật Kenney** để mở một màn chơi nhỏ ráp từ các PNG
 trong Kenney Dungeon Pack. Dùng **WASD**, phím mũi tên hoặc các nút trên màn hình
 điện thoại để di chuyển; bấm vào sân hoặc bản đồ để nhân vật tự tìm đường.
 Cầu thang nối sân với mặt bằng cao, va chạm đạo cụ và công trình theo chân.
