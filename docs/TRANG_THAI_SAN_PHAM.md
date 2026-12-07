@@ -15,6 +15,7 @@ Tài liệu này áp dụng cho nhánh `main` hiện tại. README mô tả các
 
 Nút **Dự án game → Xuất HTML** và nút **🚀 Xuất → Game 2D** lấy cùng dữ liệu dự án, gồm danh sách màn, màn bắt đầu và định danh lưu tiến độ. Tên trong gói phát hành được dùng cho trang vào game; cảnh và liên kết màn không bị chuyển thành một bản đồ đơn lẻ.
 Ảnh tùy chỉnh mang URL tạm `blob:` được chuyển thành dữ liệu nhúng khi xuất, để file game tiếp tục hiển thị ảnh sau khi chuyển sang máy khác. Nếu ảnh tạm đã mất, việc xuất phải báo lỗi thay vì tạo bản game thiếu ảnh.
+Tệp dự án `.xuong.json` dùng cùng phép chuyển ảnh khi lưu, tương thích với điều kiện nhập `data:image/` của trình mở dự án; không ghi URL `blob:` chỉ tồn tại trong phiên trình duyệt.
 
 ## Hợp đồng môi trường game
 

@@ -2,7 +2,7 @@ import {isMapLink} from './wall2d.js';
 import {campaignStart,mapLinkLanding,mapLinkReports} from './mapLinks2d.js';
 import {ensureAngle} from './proj.js';
 import {guideBox,appGuides} from './editorHelp.js';
-import {el,ask,yes,pickFile,saveFile,gameHTML,portableGameData,toast,lsGet,lsSet} from './util.js';
+import {el,ask,yes,pickFile,saveFile,gameHTML,portableGameData,portableSheets,toast,lsGet,lsSet} from './util.js';
 import {check2D} from './check.js';
 import {play2D} from './play2d.js';
 
@@ -28,9 +28,12 @@ export function studioGameData(editor){
  const project=editor.readProject();
  return studioData(editor,project.meta);
 }
-export function saveProjectFile(editor){
- const project=editor.readProject();
- return saveFile(project.meta.title+'.xuong.json',new Blob([JSON.stringify(project)],{type:'application/json'}));
+export async function saveProjectFile(editor){
+ try{
+  const project=editor.readProject();
+  project.sheets=await portableSheets(project.sheets);
+  return saveFile(project.meta.title+'.xuong.json',new Blob([JSON.stringify(project)],{type:'application/json'}));
+ }catch(e){toast('Không lưu được dự án: '+e.message);}
 }
 
 export function openProjectFile(editor,onOpened){
