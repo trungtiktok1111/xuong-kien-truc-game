@@ -1,6 +1,6 @@
 import {guideBox,appGuides} from './editorHelp.js';
 import {zipSync,strToU8} from 'fflate';
-import {el,toast,saveFile,lsGet,lsSet,gameHTML,SELF,pickFile} from './util.js';
+import {el,toast,saveFile,lsGet,lsSet,gameHTML,portableGameData,SELF,pickFile} from './util.js';
 import {gateFilled,gateOff} from './check.js';
 const slug=s=>(s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase().replace(/[^a-z0-9]+/g,'')||'game');
 const png=c=>new Promise(r=>c.toBlob(b=>b.arrayBuffer().then(a=>r(new Uint8Array(a))),'image/png'));
@@ -21,7 +21,7 @@ export function openRelease(o){
     lines.slice(0,3).forEach((t,i)=>g.fillText(t,w/2,h*.74+i*m*.14));return c;}
   const readme=(t)=>t;
   async function files(which){
-    const F={},nm=S.name||'Game',sl=slug(nm),pkg=S.pkg||('com.'+slug(S.studio)+'.'+sl),data=o.getData(S.kind);
+    const F={},nm=S.name||'Game',sl=slug(nm),pkg=S.pkg||('com.'+slug(S.studio)+'.'+sl),data=await portableGameData(o.getData(S.kind));
     if(S.kind==='2d'&&data.studio)data.studio={...data.studio,title:nm};
     const i1024=await png(art(1024,1024,true)),i512=await png(art(512,512,true)),i192=await png(art(192,192,true)),feat=await png(art(1024,500,true)),cover=await png(art(630,500,true));
     const html=gameHTML(data,nm);

@@ -2,7 +2,7 @@ import {isMapLink} from './wall2d.js';
 import {campaignStart,mapLinkLanding,mapLinkReports} from './mapLinks2d.js';
 import {ensureAngle} from './proj.js';
 import {guideBox,appGuides} from './editorHelp.js';
-import {el,ask,yes,pickFile,saveFile,gameHTML,toast,lsGet,lsSet} from './util.js';
+import {el,ask,yes,pickFile,saveFile,gameHTML,portableGameData,toast,lsGet,lsSet} from './util.js';
 import {check2D} from './check.js';
 import {play2D} from './play2d.js';
 
@@ -73,10 +73,12 @@ export function openStudio(editor){
      if((data.maps||[data]).some(m=>m.cfg?.proj==='angle'))await ensureAngle(sheets);
      root.remove();runStudio(data,sheets,{preview:true});
     }),
-    action('Xuất game HTML',()=>{
-     const data=studioGameData(editor);
-     saveFile(meta.title+'.html',new Blob([gameHTML(data,meta.title)],{type:'text/html'}));
-     toast('Mở tệp HTML vừa tải bằng trình duyệt để chơi.');
+    action('Xuất game HTML',async()=>{
+     try{
+      const data=await portableGameData(studioGameData(editor));
+      saveFile(meta.title+'.html',new Blob([gameHTML(data,meta.title)],{type:'text/html'}));
+      toast('Mở tệp HTML vừa tải bằng trình duyệt để chơi.');
+     }catch(e){toast('Không xuất được game: '+e.message);}
     })),
    el('div',{class:'row'},action('Về trình sửa',()=>root.remove())));
  };

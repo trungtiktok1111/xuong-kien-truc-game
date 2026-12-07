@@ -130,6 +130,19 @@ export function slotsUI(kind,getData,setData,defName){
   wrap.append(el('div',{class:'lbl',style:'margin-bottom:4px'},'📁 Dự án đã lưu'),el('div',{style:'display:flex;gap:6px'},inp,save),list);paint();return wrap;}
 
 export const SELF={css:'',skel:'',js:''};
+export async function portableGameData(data){
+  const copy={...data,custom:await Promise.all((data.custom||[]).map(async sheet=>{
+    if(!sheet.url?.startsWith('blob:'))return sheet;
+    const response=await fetch(sheet.url);
+    if(!response.ok)throw Error('Không đọc được ảnh nhập: '+sheet.name);
+    const blob=await response.blob();
+    const url=await new Promise((resolve,reject)=>{
+      const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);
+    });
+    return {...sheet,url};
+  }))};
+  return copy;
+}
 export function gameHTML(data,title,x){x=x||{};
   const j=JSON.stringify(data).replace(/</g,'\\u003c'),t=String(title).replace(/[<>&"]/g,'');
   return '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>'+t+'</title>'+(x.head||'')+'<style>'+SELF.css+'</style><script>window.__GAME='+j+';</script></head><body>'+SELF.skel+'<script>'+SELF.js+'</script>'+(x.tail||'')+'</body></html>';}
