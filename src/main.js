@@ -1,7 +1,7 @@
 import {toggleShortcutHelp} from './editorHelp.js';
 import {el,toast,idbGet} from './util.js';
 import {openOutlineEditor} from './outlineEditor.js';
-import {openStudio,runStudio,saveProjectFile} from './studio.js';
+import {openStudio,runStudio,saveProjectFile,studioGameData} from './studio.js';
 import {$,SELF,guessTile} from './util.js';window.__guess=guessTile;import('./anim.js').then(x=>{window.__fg=x.findGrid;});
 import {init2D} from './ed2d.js';
 import {init3D} from './ed3d.js';
@@ -38,7 +38,7 @@ $('#playbtn').onclick=()=>{
   })();}};
 const gd=k=>k==='3d'?(e3||(e3=init3D($('#v3d')))).gameData():e2.gameData();
 $('#chkbtn').onclick=()=>openCheck({kind:cur,getData:gd});
-$('#relbtn').onclick=()=>openRelease({kind:cur,sheets:()=>e2.sheets(),exportMapPNG:e2.exportPNG,getData:k=>k==='3d'?(e3||(e3=init3D($('#v3d')))).gameData():e2.gameData()});
+$('#relbtn').onclick=()=>openRelease({kind:cur,sheets:()=>e2.sheets(),exportMapPNG:e2.exportPNG,getData:k=>k==='3d'?(e3||(e3=init3D($('#v3d')))).gameData():studioGameData(e2)});
 async function openPlan(tab){
   document.querySelector('.scene-materials-dock .scene-materials-close')?.click();
   const editor=cur==='3d'?e3:e2;

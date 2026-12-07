@@ -13,6 +13,8 @@ Tài liệu này áp dụng cho nhánh `main` hiện tại. README mô tả các
 | Nhập và lưu tài nguyên | `src/pack.js`, `src/scenePacks.js`, `src/util.js` | Có nhập từ máy và lưu trình duyệt. Kho gói `packs/index.json` không nằm trong repo; giao diện phụ thuộc kho này phải báo thiếu thay vì hứa có sẵn. |
 | Phát hành web và Windows | `build.sh`, `.github/workflows/`, `desktop/main.cjs` | Web dựng từ mã thành `index.html` và sao chép dữ liệu. Windows cần kèm các thư mục tài nguyên tải theo đường dẫn lúc chạy. |
 
+Nút **Dự án game → Xuất HTML** và nút **🚀 Xuất → Game 2D** lấy cùng dữ liệu dự án, gồm danh sách màn, màn bắt đầu và định danh lưu tiến độ. Tên trong gói phát hành được dùng cho trang vào game; cảnh và liên kết màn không bị chuyển thành một bản đồ đơn lẻ.
+
 ## Hợp đồng môi trường game
 
 1. Mỗi mảnh có ảnh, phép chiếu, điểm neo và diện tích đặt. Vật cản cần hình chặn theo dấu chân; vật cao cần cao độ và quy tắc che khuất. Khoảng chừa khi đặt tách khỏi vùng va chạm khi chơi.

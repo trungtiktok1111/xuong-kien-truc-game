@@ -24,6 +24,10 @@ function projectChecks(data){
 function studioData(editor,meta){
  return Object.assign(editor.gameData(),{studio:{title:meta.title,id:meta.id}});
 }
+export function studioGameData(editor){
+ const project=editor.readProject();
+ return studioData(editor,project.meta);
+}
 export function saveProjectFile(editor){
  const project=editor.readProject();
  return saveFile(project.meta.title+'.xuong.json',new Blob([JSON.stringify(project)],{type:'application/json'}));
@@ -65,12 +69,12 @@ export function openStudio(editor){
    el('div',{class:'row'},
     action('Kiểm toàn dự án',()=>showCheck(studioData(editor,meta))),
     action('Chơi thử',async()=>{
-     const data=studioData(editor,editor.readProject().meta),sheets=editor.sheets();
+     const data=studioGameData(editor),sheets=editor.sheets();
      if((data.maps||[data]).some(m=>m.cfg?.proj==='angle'))await ensureAngle(sheets);
      root.remove();runStudio(data,sheets,{preview:true});
     }),
     action('Xuất game HTML',()=>{
-     const data=studioData(editor,meta);
+     const data=studioGameData(editor);
      saveFile(meta.title+'.html',new Blob([gameHTML(data,meta.title)],{type:'text/html'}));
      toast('Mở tệp HTML vừa tải bằng trình duyệt để chơi.');
     })),

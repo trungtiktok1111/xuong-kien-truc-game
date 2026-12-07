@@ -22,6 +22,7 @@ export function openRelease(o){
   const readme=(t)=>t;
   async function files(which){
     const F={},nm=S.name||'Game',sl=slug(nm),pkg=S.pkg||('com.'+slug(S.studio)+'.'+sl),data=o.getData(S.kind);
+    if(S.kind==='2d'&&data.studio)data.studio={...data.studio,title:nm};
     const i1024=await png(art(1024,1024,true)),i512=await png(art(512,512,true)),i192=await png(art(192,192,true)),feat=await png(art(1024,500,true)),cover=await png(art(630,500,true));
     const html=gameHTML(data,nm);
     const credits='GHI CÔNG / CREDITS — '+nm+'\n\n'+(S.credit?'\n'+S.credit+'\n':'')+'\nPhần mềm tạo bằng "Xưởng Kiến Trúc Võ Lâm". Dùng three.js (MIT) cho game 3D.\n\nLƯU Ý: nếu bạn nạp thêm ảnh/gói tài nguyên khác, hãy ghi công đúng yêu cầu giấy phép của từng gói tại đây.\n';
