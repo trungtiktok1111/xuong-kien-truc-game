@@ -1,5 +1,22 @@
 # Xưởng Kiến Trúc Game
 
+## Chơi thử sân đá Kenney
+
+Bấm **🎮 Game Kenney** trên thanh đầu trang để mở một màn chơi nhỏ ráp từ các PNG
+trong Kenney Dungeon Pack. Dùng **WASD**, phím mũi tên hoặc các nút trên màn hình
+điện thoại để di chuyển; bấm vào sân để nhân vật tự tìm đường. Đến sát cả ba
+rương để mở và hoàn thành màn. **Chơi lại** đặt lại màn; **Đóng** trở về xưởng.
+
+Màn này dùng ảnh Isometric 256×512, mặt ô 256×128, tám hướng nhân vật, khung
+chạy và nhặt đồ gốc. Dấu chân va chạm với đạo cụ; tự đi tránh các ô bị chặn và
+không cắt chéo qua góc chặn. Đây là bản chơi thử một màn, không thay thế dữ liệu
+bản đồ đang lưu trong xưởng. Ảnh gốc và giấy phép CC0 được giữ trong
+`assets/kenney-dungeon-demo.zip`.
+
+Bộ ảnh Kenney có **10 khung chạy cho mỗi hướng**; chuẩn 16 khung chạy của Game
+Studio sẽ cần bổ sung sáu tư thế toàn thân thật cho mỗi hướng trước khi coi bộ
+hoạt ảnh là hoàn thiện. Chưa có chiến đấu trong màn thử này.
+
 Ứng dụng **một file HTML** để tự thiết kế bản đồ 2D (chéo 2.5D), công trình 3D voxel, rồi biến thành game chơi được. Dùng tài nguyên do chính người dùng tự tạo (gói tranh võ hiệp riêng); kho này có kèm bộ mảnh Kenney chọn lọc theo giấy phép CC0.
 
 ## Mặt đất trong Đường Bao 2D

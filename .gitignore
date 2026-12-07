@@ -6,5 +6,6 @@ index.html
 !demo-wuxia/*.png
 !demo-wuxia/index.html
 *.zip
+!assets/kenney-dungeon-demo.zip
 *.rar
 .superpowers/

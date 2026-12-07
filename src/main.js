@@ -6,6 +6,7 @@ import {$,SELF,guessTile} from './util.js';window.__guess=guessTile;import('./an
 import {init2D} from './ed2d.js';
 import {init3D} from './ed3d.js';
 import {play2D,playGame} from './play2d.js';
+import {openKenneyGame} from './kenneyGame.js';
 import {ensureAngle} from './proj.js';
 import {play3D} from './play3d.js';
 import {openRelease} from './release.js';
@@ -46,6 +47,7 @@ async function openPlan(tab){
   if(editor===(cur==='3d'?e3:e2)&&editor.map()&&!document.querySelector('.outline-overlay'))openOutlineEditor(editor,tab);
 }
 $('#wuxiacourtyardbtn').onclick=async()=>{go('2d');try{await e2.openWuxiaCourtyard();}catch(e){console.error(e);toast('Không mở được sân thử: '+e.message);}};
+$('#kenneygamebtn').onclick=()=>openKenneyGame().catch(e=>{console.error(e);toast('Không mở được game Kenney: '+e.message);});
 $('#assemble2dbtn').onclick=async()=>{
   if(document.querySelector('.outline-overlay'))return;
   if(cur!=='2d')go('2d');
@@ -71,6 +73,7 @@ const searchItems=[
  ['Cảnh ZIP','nhập cảnh thư viện gói tài nguyên','#zipscenebtn'],
  ['Dự án game','lưu bản thiết kế tệp dự án','#studiobtn'],
  ['Chơi thử','chạy game di chuyển','#playbtn'],
+ ['Game Kenney','sân đá ngoài trời nhân vật chạy mở rương','#kenneygamebtn'],
  ['Kiểm tra bản đồ','va chạm lối đi','#chkbtn'],
  ['Phím tắt','hướng dẫn điều khiển','#helpbtn'],
  ['Xuất bản đồ và game','tải xuống ảnh PNG xuất file','#relbtn'],
