@@ -4,8 +4,12 @@
 
 Bấm **🎮 Game Kenney** trên thanh đầu trang để mở một màn chơi nhỏ ráp từ các PNG
 trong Kenney Dungeon Pack. Dùng **WASD**, phím mũi tên hoặc các nút trên màn hình
-điện thoại để di chuyển; bấm vào sân để nhân vật tự tìm đường. Đến sát cả ba
-rương để mở và hoàn thành màn. **Chơi lại** đặt lại màn; **Đóng** trở về xưởng.
+điện thoại để di chuyển; bấm vào sân hoặc bản đồ để nhân vật tự tìm đường.
+Cầu thang nối sân với mặt bằng cao, va chạm đạo cụ và công trình theo chân.
+Bật bản đồ nhỏ để xem vùng rộng gấp 3 lần khung cảnh, mở bản đồ lớn để xem
+gấp 6 lần (giới hạn ở biên nếu bản đồ nhỏ hơn vùng xem). Dùng **＋/－** chỉnh
+zoom và **Khóa zoom** để giữ mức đã chọn. **Về điểm đầu** đặt lại vị trí;
+**Đóng** trở về xưởng. Đây là bản thử môi trường, không có luật thắng màn.
 
 Màn này dùng ảnh Isometric 256×512, mặt ô 256×128, tám hướng nhân vật, khung
 chạy và nhặt đồ gốc. Dấu chân va chạm với đạo cụ; tự đi tránh các ô bị chặn và

@@ -74,12 +74,14 @@ export function play2D(o){
   const miniMap=el('canvas',{width:640,height:448,title:'Bấm lên bản đồ nhỏ để nhân vật tự đi tới vị trí đó'});miniMap.style.cssText='display:block;width:100%;height:196px;border-radius:5px;background:#182630;cursor:crosshair;touch-action:none';
   const miniWrap=el('div',{style:'position:absolute;right:10px;top:calc(env(safe-area-inset-top) + 154px);width:min(280px,42vw);background:#101820e8;border:1px solid #9ab0c4aa;border-radius:8px;padding:5px;z-index:4;box-shadow:0 2px 10px #0008'});
   const miniTitle=el('span',{},'Khu vực');
-  const miniToggle=el('button',{type:'button',style:'border:0;border-radius:5px;background:#34506a;color:#fff;padding:3px 6px;font:600 11px system-ui',onclick:e=>{e.stopPropagation();miniExpanded=!miniExpanded;miniWrap.style.width=miniExpanded?'min(560px,90vw)':'min(280px,42vw)';miniMap.style.height=miniExpanded?'392px':'196px';miniTitle.textContent=miniExpanded?'Toàn cảnh':'Khu vực';e.currentTarget.textContent=miniExpanded?'Thu nhỏ':'Phóng ×2';}},'Phóng ×2');
+  const miniToggle=el('button',{type:'button',style:'border:0;border-radius:5px;background:#34506a;color:#fff;padding:3px 6px;font:600 11px system-ui',onclick:e=>{e.stopPropagation();miniExpanded=!miniExpanded;miniWrap.style.width=miniExpanded?'min(560px,90vw)':'min(280px,42vw)';miniMap.style.height=miniExpanded?'392px':'196px';miniTitle.textContent=miniExpanded?'Bản đồ lớn · tầm nhìn ×6':'Bản đồ nhỏ · tầm nhìn ×3';e.currentTarget.textContent=miniExpanded?'Thu nhỏ':'Bản đồ lớn';}},'Bản đồ lớn');
+  miniTitle.textContent='Bản đồ nhỏ · tầm nhìn ×3';
   miniWrap.append(el('div',{style:'display:flex;align-items:center;justify-content:space-between;color:#fff;font:600 12px system-ui;padding:0 2px 4px'},miniTitle,miniToggle),miniMap);ov.append(miniWrap);
   if(SIDE){const jb=el('div',{style:'position:absolute;right:122px;bottom:calc(env(safe-area-inset-bottom) + 26px);width:84px;height:84px;border-radius:50%;background:#2e86c1cc;border:3px solid #fff8;color:#fff;font-size:34px;display:flex;align-items:center;justify-content:center'},'⤒');jb.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();keys.k=1;});const jr=()=>{keys.k=0;};jb.addEventListener('pointerup',jr);jb.addEventListener('pointercancel',jr);ov.append(jb);}
   const cameraValue=el('div',{role:'status',style:'position:absolute;right:58px;top:calc(env(safe-area-inset-top) + 58px);color:#fff;background:#263342dd;border-radius:8px;padding:7px 9px;font:600 12px system-ui;z-index:4'},'Camera ×1.00');
   ov.append(cameraValue);
-  const setZ=v=>{if(o.published)return;zm=Math.max(.4,Math.min(3.5,v));cameraValue.textContent='Camera theo nhân vật ×'+zm.toFixed(2);};
+  let zoomLocked=!!o.published;
+  const setZ=v=>{if(zoomLocked)return;zm=Math.max(.4,Math.min(3.5,v));cameraValue.textContent='Camera theo nhân vật ×'+zm.toFixed(2);};
   const zb=(l,d,top)=>el('div',{style:'position:absolute;right:10px;top:calc(env(safe-area-inset-top) + '+top+'px);width:40px;height:40px;border-radius:50%;background:#263342cc;color:#fff;font:700 24px/40px system-ui;text-align:center;cursor:pointer',onclick:e=>{e.stopPropagation();setZ(zm*d);}},l);
   if(!o.published)ov.append(zb('＋',1.25,58),zb('－',.8,104));
   let dbgMode=0,showGrid=0,showReach=0,camMode=0,PATH=null,GOAL=null,stuckT=0,repN=0,REACH=null,VIEW=null,chkBox=null;
@@ -91,6 +93,7 @@ export function play2D(o){
     const value=Number(zm.toFixed(2));o.onCameraLock(value);CF.cameraZoom=value;
     b.textContent='Đã khóa camera ×'+value.toFixed(2);note('Đã lưu camera ×'+value.toFixed(2)+' cho người chơi');
   });
+  if(!o.published)tbtn('Khóa mức phóng: tắt',b=>{zoomLocked=!zoomLocked;b.textContent='Khóa mức phóng: '+(zoomLocked?'bật':'tắt');if(zoomLocked){const value=Number(zm.toFixed(2));o.onCameraLock?.(value);CF.cameraZoom=value;}note(zoomLocked?'Đã khóa mức phóng camera':'Đã mở điều chỉnh mức phóng');});
   let moveMode='run';let moveModeButton;
   const toggleMoveMode=()=>{moveMode=moveMode==='run'?'walk':'run';if(moveModeButton)moveModeButton.textContent=(moveMode==='run'?'Chạy':'Đi')+' · Shift đổi';};
   moveModeButton=tbtn('Chạy · Shift đổi',toggleMoveMode);
@@ -143,7 +146,13 @@ export function play2D(o){
   const miniBase=document.createElement('canvas');miniBase.width=640;miniBase.height=448;let miniReady=false;
   function miniProjection(x,y){const pad=10;if(ISO&&!ANG){const unit=Math.min((miniBase.width-2*pad)/(W+H),(miniBase.height-2*pad)*2/(W+H));return [miniBase.width/2+(x-y)*unit,pad+(x+y)*unit*.5];}const u=Math.min((miniBase.width-2*pad)/W,(miniBase.height-2*pad)/H);return [pad+x*u,pad+y*u];}
   function miniPoint(px,py){if(ISO&&!ANG){const pad=10,unit=Math.min((miniBase.width-2*pad)/(W+H),(miniBase.height-2*pad)*2/(W+H)),a=(px-miniBase.width/2)/unit,b=(py-pad)/(unit*.5);return {x:(a+b)/2,y:(b-a)/2};}const u=Math.min((miniBase.width-20)/W,(miniBase.height-20)/H);return {x:(px-10)/u,y:(py-10)/u};}
-  function miniCamera(){if(miniExpanded||!P)return {scale:1,left:0,top:0};const [x,y]=miniProjection(P.x,P.y);return {scale:2,left:Math.max(0,Math.min(miniBase.width/2,x-miniBase.width/4)),top:Math.max(0,Math.min(miniBase.height/2,y-miniBase.height/4))};}
+  function miniCamera(){if(!P||!VIEW)return {scale:1,left:0,top:0};
+    const world=(px,py)=>{if(VIEW.ang)return {x:(px-VIEW.ox0)/VIEW.cw,y:(py-VIEW.oy0)/VIEW.ch};if(VIEW.iso){const a=(px-VIEW.ox0)/VIEW.hw,b=(py-VIEW.oy0)/VIEW.hh;return {x:(a+b)/2,y:(b-a)/2};}return {x:(px-VIEW.ox)/VIEW.s,y:(py-VIEW.oy)/VIEW.s};};
+    const corners=[[0,0],[cv.clientWidth,0],[cv.clientWidth,cv.clientHeight],[0,cv.clientHeight]].map(([x,y])=>{const p=world(x,y);return miniProjection(p.x,p.y);});
+    const width=Math.max(1,Math.max(...corners.map(p=>p[0]))-Math.min(...corners.map(p=>p[0]))),height=Math.max(1,Math.max(...corners.map(p=>p[1]))-Math.min(...corners.map(p=>p[1])));
+    const range=miniExpanded?6:3,scale=Math.max(1,Math.min(miniBase.width/(width*range),miniBase.height/(height*range)));
+    const [x,y]=miniProjection(P.x,P.y),spanX=miniBase.width/scale,spanY=miniBase.height/scale;
+    return {scale,left:Math.max(0,Math.min(miniBase.width-spanX,x-spanX/2)),top:Math.max(0,Math.min(miniBase.height-spanY,y-spanY/2))};}
   function drawMiniMap(){const mc=miniMap.getContext('2d'),mw=miniBase.width,mh=miniBase.height;mc.setTransform(1,0,0,1,0,0);mc.clearRect(0,0,mw,mh);
     if(!miniReady){const bg=miniBase.getContext('2d');bg.fillStyle='#030405';bg.fillRect(0,0,mw,mh);
       const floor=M.layers?.[0]||[];for(let i=0;i<floor.length;i++){if(!floor[i])continue;const x=i%W,y=(i/W)|0,c=miniProjection(x,y),d=miniProjection(x+1,y),e=miniProjection(x+1,y+1),f=miniProjection(x,y+1);bg.beginPath();bg.moveTo(...c);bg.lineTo(...d);bg.lineTo(...e);bg.lineTo(...f);bg.closePath();bg.fillStyle=ISO?'#b7a782':'#c9b991';bg.fill();}
