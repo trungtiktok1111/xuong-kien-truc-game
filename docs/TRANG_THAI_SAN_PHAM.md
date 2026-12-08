@@ -14,6 +14,7 @@ Tài liệu này áp dụng cho nhánh `main` hiện tại. README mô tả các
 | Phát hành web và Windows | `build.sh`, `.github/workflows/`, `desktop/main.cjs` | Web dựng từ mã thành `index.html` và sao chép dữ liệu. Windows cần kèm các thư mục tài nguyên tải theo đường dẫn lúc chạy. |
 
 Nút **Dự án game → Xuất HTML** và nút **🚀 Xuất → Game 2D** lấy cùng dữ liệu dự án, gồm danh sách màn, màn bắt đầu và định danh lưu tiến độ. Tên trong gói phát hành được dùng cho trang vào game; cảnh và liên kết màn không bị chuyển thành một bản đồ đơn lẻ.
+Thanh chính dẫn vào **Dự án game** để mở Ráp cảnh 2D, Đường bao/vật liệu, thư viện cảnh ZIP và sân thử trong trình sửa. Nút **Kiểm** khi ở 2D mở báo cáo toàn dự án gồm các màn và liên kết; báo cáo kiểm màn riêng vẫn dùng ở ngữ cảnh chỉnh màn. Mẫu Kenney là ví dụ kỹ thuật bên trong Dự án game.
 Ảnh tùy chỉnh mang URL tạm `blob:` được chuyển thành dữ liệu nhúng khi xuất, để file game tiếp tục hiển thị ảnh sau khi chuyển sang máy khác. Nếu ảnh tạm đã mất, việc xuất phải báo lỗi thay vì tạo bản game thiếu ảnh.
 Tệp dự án `.xuong.json` dùng cùng phép chuyển ảnh khi lưu, tương thích với điều kiện nhập `data:image/` của trình mở dự án; không ghi URL `blob:` chỉ tồn tại trong phiên trình duyệt.
 

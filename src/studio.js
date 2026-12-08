@@ -49,7 +49,7 @@ export function openProjectFile(editor,onOpened){
  });
 }
 
-export function openStudio(editor){
+export function openStudio(editor,{showChecks=false}={}){
  const root=panel(),body=card();root.append(body);document.body.append(root);
  const refresh=()=>{
   const project=editor.readProject(),meta=project.meta;
@@ -70,6 +70,11 @@ export function openStudio(editor){
    el('div',{class:'row'},
     action('Lưu dự án',()=>saveProjectFile(editor)),
     action('Mở dự án',()=>openProjectFile(editor,refresh))),
+   el('div',{class:'row'},
+    action('Ráp cảnh 2D',()=>{root.remove();editor.showAssembly();}),
+    action('Đường bao và vật liệu',()=>{root.remove();editor.openMaterials();}),
+    action('Thư viện cảnh ZIP',()=>{root.remove();editor.showStockScenes();})),
+   el('div',{class:'row'},action('Mở sân thử trong trình sửa',async()=>{root.remove();try{await editor.openWuxiaCourtyard();}catch(e){toast('Không mở được sân thử: '+e.message);}})),
    el('div',{class:'row'},action('Xem mẫu kỹ thuật Kenney',()=>openKenneyGame().catch(e=>toast('Không mở được mẫu: '+e.message)))),
    el('div',{class:'row'},
     action('Kiểm toàn dự án',()=>showCheck(studioData(editor,meta))),
@@ -95,6 +100,7 @@ export function openStudio(editor){
    el('p',{class:'hint'},'Cần Chơi thử để xác nhận thứ tự nhiệm vụ và trạng thái khi tải lại.')));
  }
  refresh();
+ if(showChecks)showCheck(studioGameData(editor));
 }
 export function runStudio(data,sheets,{preview=false}={}){
  const key=(preview?'xuong_preview_':'xuong_play_')+data.studio.id;

@@ -36,7 +36,7 @@ $('#playbtn').onclick=()=>{
     catch(e){e3.show();toast('Không mở được chế độ chơi 3D.');console.error(e);}
   })();}};
 const gd=k=>k==='3d'?(e3||(e3=init3D($('#v3d')))).gameData():e2.gameData();
-$('#chkbtn').onclick=()=>openCheck({kind:cur,getData:gd});
+$('#chkbtn').onclick=()=>{if(cur==='2d')openStudio(e2,{showChecks:true});else openCheck({kind:cur,getData:gd});};
 $('#relbtn').onclick=()=>openRelease({kind:cur,sheets:()=>e2.sheets(),exportMapPNG:e2.exportPNG,getData:k=>k==='3d'?(e3||(e3=init3D($('#v3d')))).gameData():studioGameData(e2)});
 async function openPlan(tab){
   document.querySelector('.scene-materials-dock .scene-materials-close')?.click();
@@ -45,30 +45,21 @@ async function openPlan(tab){
   await editor.ready;
   if(editor===(cur==='3d'?e3:e2)&&editor.map()&&!document.querySelector('.outline-overlay'))openOutlineEditor(editor,tab);
 }
-$('#wuxiacourtyardbtn').onclick=async()=>{go('2d');try{await e2.openWuxiaCourtyard();}catch(e){console.error(e);toast('Không mở được sân thử: '+e.message);}};
-$('#assemble2dbtn').onclick=async()=>{
-  if(document.querySelector('.outline-overlay'))return;
-  if(cur!=='2d')go('2d');
-  await e2.ready;
-  if(cur==='2d'&&e2.map())e2.showAssembly();
-};
 e2.openMaterials=()=>{
   if(cur!=='2d'||!e2.map()||document.querySelector('.outline-overlay,.scene-materials-dock'))return;
   openOutlineEditor(e2,'shapes',$('#pn2'));
 };
-$('#outlinebtn').onclick=()=>openPlan('shapes');
-$('#zipscenebtn').onclick=async()=>{go('2d');await e2.ready;e2.showStockScenes();};
-$('#studiobtn').onclick=()=>{go('2d');if(e2.map())openStudio(e2);};
+$('#studiobtn').onclick=async()=>{go('2d');await e2.ready;if(e2.map())openStudio(e2);};
 function shortcutHelp(){toggleShortcutHelp($(cur==='2d'?'#pn2':'#pn3'));}
 $('#helpbtn').onclick=shortcutHelp;
 const searchButton=el('button',{type:'button',class:'tabbtn',title:'Tìm nhanh · Ctrl+K',onclick:openQuickSearch},'⌕ Tìm nhanh');
 $('#bar h1').after(searchButton);
 const searchItems=[
- ['Ráp Cảnh 2D','dựng cảnh bản đồ nền vật phẩm','#assemble2dbtn'],
+ ['Ráp Cảnh 2D','dựng cảnh bản đồ nền vật phẩm','#studiobtn'],
  ['Dựng cảnh 3D','mô hình không gian','#bar [data-v="3d"]'],
- ['Đường Bao','mặt bằng cảnh ráp vật liệu mảnh ghép quản lý ZIP','#outlinebtn'],
+ ['Đường Bao','mặt bằng cảnh ráp vật liệu mảnh ghép quản lý ZIP','#studiobtn'],
  ['Màn mẫu','bố cục mẫu địa hình hầm ngục',()=>openPlan('levels')],
- ['Cảnh ZIP','nhập cảnh thư viện gói tài nguyên','#zipscenebtn'],
+ ['Cảnh ZIP','nhập cảnh thư viện gói tài nguyên','#studiobtn'],
  ['Dự án game','lưu bản thiết kế tệp dự án','#studiobtn'],
  ['Chơi thử','chạy game di chuyển','#playbtn'],
  ['Mẫu kỹ thuật Kenney','sân đá di chuyển cầu thang', '#studiobtn'],
