@@ -2695,7 +2695,8 @@ export function init2D(root,A){
         el('label',{class:'row'},'Giao diện khi chơi',(()=>{const select=el('select',{class:'num','aria-label':'Giao diện khi chơi'},
           el('option',{value:'simple'},'Tối giản'),el('option',{value:'rpg'},'Nhập vai: trạng thái, kỹ năng, tên nhân vật'));
           select.value=C.presentation==='rpg'?'rpg':'simple';select.onchange=()=>{pushUndo();C.presentation=select.value;after();};return select;})()),
-        fld('Tên nhân vật chính',C,'heroName'),
+        el('label',{class:'row'},'Tên nhân vật chính',el('input',{type:'text',class:'num',value:C.heroName||'',maxlength:36,
+          placeholder:'Nhân vật chính','aria-label':'Tên nhân vật chính',oninput:e=>{C.heroName=e.target.value;after();}})),
         physicalHeightField('Cao khi đứng',C,'playerHeight',actorHeights(C).standing),
         physicalHeightField('Cao khi cúi',C,'crouchHeight',actorHeights(C).crouching,actorHeights(C).standing),
         fld('Máu người chơi',C,'hp','number',{min:1,max:99}),fld('Tốc độ đi (ô/s)',C,'spd','number',{min:1,max:10,step:.1}),fld('Sát thương đòn đánh',C,'dmg','number',{min:1,max:99}),fld('Tầm đánh (ô)',C,'rng','number',{min:.5,max:4,step:.05}),
