@@ -20,7 +20,14 @@ async function main(){
     const file=archive['Isometric/'+name+'.png'];if(!file)throw Error('Thiếu mảnh '+name);
     const url=URL.createObjectURL(new Blob([file],{type:'image/png'}));
     try{const source=await image(url),canvas=document.createElement('canvas');canvas.width=canvas.height=512;
-      canvas.getContext('2d').drawImage(source,128,0);const img=await image(canvas.toDataURL('image/png'));
+      const ctx=canvas.getContext('2d');
+      if(name.startsWith('stoneWall')){
+        // These PNGs carry wide, asymmetric transparent margins. Normalize the actual masonry
+        // into a common ground anchored frame so adjacent one-cell segments meet visually.
+        const srcX=name==='stoneWall_W'?95:0;
+        ctx.drawImage(source,srcX,227,161,237,106,70,300,442);
+      }else ctx.drawImage(source,128,0);
+      const img=await image(canvas.toDataURL('image/png'));
       props[name]=sheets.length;sheets.push({name,img,tw:512,margin:0,cols:1,rows:1});
     }finally{URL.revokeObjectURL(url);}
   }
@@ -33,7 +40,7 @@ async function main(){
     layers[0][y*W+x]=tile(4,idx);
   }
   const deco=(id,x,y,sid,sc,walk=false)=>({id,t:'deco',x,y,name:id,tile:{sid,idx:0},placedProp:true,sc,fx:2,fy:2,walk,flat:false});
-  const stone=(name,x,y,kind,sc=1.6)=>({...deco(name,x,y,props[kind],sc),fx:1,fy:1});
+  const stone=(name,x,y,kind,sc=2)=>({...deco(name,x,y,props[kind],sc),fx:1,fy:1});
   const walls=[];
   for(let x=7;x<=17;x++)walls.push(stone('Tường Bắc '+x,x,5,x===12?'stoneWallArchway_E':'stoneWall_E'));
   for(let y=6;y<=11;y++)walls.push(stone('Tường Tây '+y,6,y,'stoneWall_W'));
