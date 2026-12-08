@@ -13,6 +13,7 @@ import {sortSceneDepth} from './occlusion2d.js';
 import {rpgStatus,rpgNameplate} from './rpgPresentation.js';
 import {equipmentStats} from './equipment2d.js';
 import {partyMembers,companionTarget,eventLine} from './party2d.js';
+import {mountMetrics} from './mount2d.js';
 import {tileFoot,tileSpan} from './spriteFoot.js';
 import {mapCollision} from './mapCollision.js';
 import {outline2D,clipOutline,stoneBackdrop,drawFloorSlab,stoneWall,outlineWallImage,drawFloorCollision} from './outline2d.js';
@@ -53,6 +54,7 @@ function playPaintZones(map,sheets){
 
 export function play2D(o){
   const M={...o.M,blk:restoreElevationWalkBlocks(o.M.blk,o.M.cfg?.outline,o.M.w,o.M.h)},W=M.w,H=M.h,sheets=o.sheets;const CF=Object.assign({hp:5,spd:4.2,dmg:1,rng:1.35,hero:{sid:TD,idx:HERO},win:'explore'},M.cfg||{});const equipped=equipmentStats(CF.equipment);CF.hp=Math.max(1,(+CF.hp||5)+equipped.hp);CF.dmg=Math.max(0,(+CF.dmg||0)+equipped.damage);const EN=(M.ents||[]).filter(e=>!(CF.assetDraft&&e.assetKey==='hero')).map(e=>e.door?Object.assign({},e,{door:Object.assign({},e.door)}):e),legacy=false;const VW=CF.view||'rpg',SIDE=VW==='side',ISO=VW==='iso',ANG=ISO&&CF.proj==='angle',decos=EN.filter(e=>e.t==='deco');
+  const heroMount=(sheets[CF.mount?.tile?.sid]?.img||CF.anims?.some(a=>a.id===CF.mount?.anim))?mountMetrics(CF.mount):null,playerRadius=heroMount?.radius||.28;
   const bridge=CF.settlement?.plan?.bridge;
   const terrainWalk=terrainNavigation(CF.outline);
   const build=decos.some(isRoof)?constructionContext(M):null;
@@ -68,7 +70,7 @@ export function play2D(o){
   const covers=DCL.filter(d=>!d.groundedRoof&&d.placedProp&&sceneEntityLayer(d)===3&&(isRoof(d)||d.tiledLayer!==undefined)).sort((a,b)=>coverDepth(a)-coverDepth(b));
   const coverSet=new Set(covers);
   const fitsAt=(x,y,r,top)=>fitsUnderRoof(ceilings,actorFootprint(x,y,r),top+bridgeHeight(bridge,x,y));
-  const postureHeight=e=>e===P?(P.crouching?playerSize.crouching:playerSize.standing):(e.height||1.2);
+  const postureHeight=e=>e===P?(P.crouching?playerSize.crouching:playerSize.standing)+(heroMount?.seat||0):(e.height||1.2)+(mountMetrics(e.mount)?.seat||0);
   const ov=el('div',{style:'position:fixed;inset:0;z-index:100;background:#10161d;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden'});
   const cv=document.createElement('canvas');cv.style.cssText='width:100%;height:100%;display:block';ov.append(cv);const cx=cv.getContext('2d');
   const msg=el('div',{style:'position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#000a;color:#fff;font:700 26px system-ui;text-align:center'});
@@ -108,7 +110,7 @@ export function play2D(o){
   tbtn('↺ Đặt lại',()=>resetAll());
   if(o.published){for(const b of [...TB.children])b.hidden=true;cameraValue.hidden=true;}
   let crouchButton;
-  if(!SIDE)crouchButton=tbtn('Cúi · C',toggleCrouch);
+  if(!SIDE&&!heroMount)crouchButton=tbtn('Cúi · C',toggleCrouch);
   ov.append(TB,el('div',{style:'position:absolute;left:10px;bottom:calc(env(safe-area-inset-bottom) + 8px);color:#fffc;font:12px system-ui;text-shadow:0 1px 2px #000;pointer-events:none;max-width:60%'},'Nhấp chuột hoặc minimap để tự đi · Shift đổi đi/chạy · W/A/S/D hoặc phím mũi tên · Space/J đánh · 1–9 dùng chiêu · C cúi/đứng'+(o.published?'':' · +/− thu phóng')));
   cv.addEventListener('wheel',e=>{e.preventDefault();setZ(zm*Math.exp(-e.deltaY*.0015));},{passive:false});
   let pd=0;cv.addEventListener('touchstart',e=>{if(e.touches.length===2){const a=e.touches[0],b=e.touches[1];pd=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);stick=null;}},{passive:true});
@@ -212,7 +214,7 @@ export function play2D(o){
   function nearDoor(r){let b=null,bd=r;for(const e of DRS){const c=doorCtr(e),d=Math.hypot(c.x-P.x,c.y-P.y);if(d<bd){bd=d;b=e;}}return b;}
   function doorsTick(){for(const e of DRS){const c=doorCtr(e),d=Math.hypot(c.x-P.x,c.y-P.y);if(e.door.st==='dong'&&d<(e.door.rOpen||1.3))setDoor(e,'mo');else if(e.door.st==='mo'&&e.door.auto&&d>(e.door.rClose||2.6))setDoor(e,'dong');}}
   function toggleDoor(){const e=nearDoor(1.7);if(!e)return false;setDoor(e,e.door.st==='mo'?'dong':'mo');return true;}
-  const blocked=(x,y)=>!collision.free(x+.5,y+.5,0)||!!ZR[y*W+x]||!fitsAt(x+.5,y+.5,.28,playerSize.standing);
+  const blocked=(x,y)=>!collision.free(x+.5,y+.5,0)||!!ZR[y*W+x]||!fitsAt(x+.5,y+.5,playerRadius,playerSize.standing+(heroMount?.seat||0));
   let CQ=16;for(const sh of sheets)if(sh&&sh.img&&sh.tw>CQ)CQ=Math.min(48,sh.tw);
   while(W*H*CQ*CQ>2.2e7&&CQ>16)CQ-=8;
   const GQ=Math.max(8,Math.min(CQ,Math.floor(Math.sqrt(8e6/(W*H)))));
@@ -277,10 +279,10 @@ export function play2D(o){
     let best=null,bd=1e9;const st=EN.find(e=>e.t==='start');
     if(st)best=[st.x,st.y];else for(let i=0;i<W*H;i++){if(M.blk[i])continue;const x=i%W,y=Math.floor(i/W),d=(x-W/2)**2+(y-H/2)**2;if(d<bd){bd=d;best=[x,y];}}
     if(!best){best=[0,0];}
-    const sp=ENTRY;P={x:sp?sp.x:best[0]+.5,y:sp?sp.y:best[1]+.5,hp:CF.hp,inv:0,face:1,atkT:0,hitT:0,actionIndex:0,crouching:false};score=0;
-    if(!SIDE&&!fitsAt(P.x,P.y,.28,playerSize.standing))P.crouching=true;
-    if(!free(P.x,P.y,.28,false,false,postureHeight(P))){
-      const safe=snapFree(P.x,P.y,.28,1.5,false);
+    const sp=ENTRY;P={x:sp?sp.x:best[0]+.5,y:sp?sp.y:best[1]+.5,hp:CF.hp,mount:CF.mount,inv:0,face:1,atkT:0,hitT:0,actionIndex:0,crouching:false};score=0;
+    if(!SIDE&&!heroMount&&!fitsAt(P.x,P.y,playerRadius,playerSize.standing))P.crouching=true;
+    if(!free(P.x,P.y,playerRadius,false,false,postureHeight(P))){
+      const safe=snapFree(P.x,P.y,playerRadius,1.5,false);
       if(safe){P.x=safe.x;P.y=safe.y;}
     }
     refreshCrouch();
@@ -303,8 +305,8 @@ export function play2D(o){
       for(const e of EN){
         if(headroomIssue(e,ceilings,CF))continue;
         const cx0=e.x+.5,cy0=e.y+.5;
-        if(e.t==='enemy')add('E',{x:cx0,y:cy0,hp:e.hp||2,mhp:e.hp||2,dmg:e.dmg==null?1:e.dmg,spd:e.spd||1.7,ch:e.chase||6,ai:e.ai||'wander',tl:e.tile||{sid:TD,idx:108},dx:0,dy:0,wt:0,fl:0,name:e.name,boss:!!e.boss,anim:e.anim,visualScale:e.visualScale,height:bodyHeight(e,CF)},e);
-        else if(e.t==='npc')add('NP',{x:cx0,y:cy0,tl:e.tile||{sid:TD,idx:96},name:e.name,text:e.text,dlg:e.dlg,anim:e.anim,visualScale:e.visualScale,height:bodyHeight(e,CF),partyMember:!!e.partyMember},e);
+        if(e.t==='enemy')add('E',{x:cx0,y:cy0,hp:e.hp||2,mhp:e.hp||2,dmg:e.dmg==null?1:e.dmg,spd:e.spd||1.7,ch:e.chase||6,ai:e.ai||'wander',tl:e.tile||{sid:TD,idx:108},dx:0,dy:0,wt:0,fl:0,name:e.name,boss:!!e.boss,anim:e.anim,visualScale:e.visualScale,height:bodyHeight(e,CF),mount:e.mount},e);
+        else if(e.t==='npc')add('NP',{x:cx0,y:cy0,tl:e.tile||{sid:TD,idx:96},name:e.name,text:e.text,dlg:e.dlg,anim:e.anim,visualScale:e.visualScale,height:bodyHeight(e,CF),mount:e.mount,partyMember:!!e.partyMember},e);
         else if(e.t==='chest')add('CH',{x:cx0,y:cy0,tl:e.tile,gives:e.gives,amt:e.amt||1,open:0,openHeight:bodyHeight(e,CF,true)},e);
         else if(e.t==='goal')add('GL',{x:cx0,y:cy0,tl:e.tile},e);}
     }
@@ -390,8 +392,8 @@ export function play2D(o){
     if(crouchButton)crouchButton.textContent=P.crouching?'Đứng lên · C':'Cúi · C';
   }
   function toggleCrouch(){
-    if(!P||SIDE||over||L?.dlgOpen)return;
-    if(P.crouching&&!fitsAt(P.x,P.y,.28,playerSize.standing)){
+    if(!P||SIDE||heroMount||over||L?.dlgOpen)return;
+    if(P.crouching&&!fitsAt(P.x,P.y,playerRadius,playerSize.standing)){
       note('Chưa đủ chỗ để đứng lên');return;
     }
     P.crouching=!P.crouching;refreshCrouch();if(showReach)REACH=calcReach();
@@ -401,31 +403,31 @@ export function play2D(o){
     // A click can land at the visible edge of a narrow raised route while the
     // actor's circular footprint overlaps the hillside. Keep the destination
     // on that same route and move the feet inward, never to its ground shadow.
-    if(piece?.route&&!free(x,y,.28,true)){
+    if(piece?.route&&!free(x,y,playerRadius,true)){
       const [a,b]=piece.route,dx=b[0]-a[0],dy=b[1]-a[1],len2=dx*dx+dy*dy||1;
       const t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/len2));
       const center={x:a[0]+dx*t,y:a[1]+dy*t};
-      if(Math.hypot(center.x-x,center.y-y)<=Math.max(1,+piece.width||3)/2+.1&&free(center.x,center.y,.28,true)){x=center.x;y=center.y;}
+      if(Math.hypot(center.x-x,center.y-y)<=Math.max(1,+piece.width||3)/2+.1&&free(center.x,center.y,playerRadius,true)){x=center.x;y=center.y;}
     }
-    if(x<0||y<0||x>=W||y>=H){note('Ngoài bản đồ');return false;}if(!fitsAt(x,y,.28,postureHeight(P))){note(P.crouching?'Khoảng trống quá thấp':'Mái thấp · Nhấn C để cúi');return false;}
-    if(!free(x,y,.28,true)){note('Điểm này bị chặn');return false;}
+    if(x<0||y<0||x>=W||y>=H){note('Ngoài bản đồ');return false;}if(!fitsAt(x,y,playerRadius,postureHeight(P))){note(P.crouching?'Khoảng trống quá thấp':heroMount?'Thú cưỡi không qua được lối thấp':'Mái thấp · Nhấn C để cúi');return false;}
+    if(!free(x,y,playerRadius,true)){note('Điểm này bị chặn');return false;}
     const g={x,y};
-    const p=findPath(P.x,P.y,g.x,g.y,.28);if(!p){PATH=null;GOAL=null;note(!P.crouching&&ceilings.length?'Chưa có đường đứng đi được · thử nhấn C để cúi':'Chưa có đường tới đó');return false;}interruptCombatSequence();PATH=p;GOAL=g;stuckT=0;repN=0;return true;}
-  function repath(){if(!GOAL)return;if(++repN>4){PATH=null;GOAL=null;note('Không đi tiếp được');return;}const p=findPath(P.x,P.y,GOAL.x,GOAL.y,.28);if(p)PATH=p;else{PATH=null;GOAL=null;note('Chưa có đường');}}
+    const p=findPath(P.x,P.y,g.x,g.y,playerRadius);if(!p){PATH=null;GOAL=null;note(heroMount?'Thú cưỡi không qua được lối này':!P.crouching&&ceilings.length?'Chưa có đường đứng đi được · thử nhấn C để cúi':'Chưa có đường tới đó');return false;}interruptCombatSequence();PATH=p;GOAL=g;stuckT=0;repN=0;return true;}
+  function repath(){if(!GOAL)return;if(++repN>4){PATH=null;GOAL=null;note('Không đi tiếp được');return;}const p=findPath(P.x,P.y,GOAL.x,GOAL.y,playerRadius);if(p)PATH=p;else{PATH=null;GOAL=null;note('Chưa có đường');}}
   function followPath(dt){const q=PATH[0],dx=q.x-P.x,dy=q.y-P.y,d=Math.hypot(dx,dy),st=CF.spd*(moveMode==='walk'?.55:1)*(P.crouching?.62:1)*dt;
-    if(d<=Math.max(.03,st)&&traverse(P.x,P.y,q.x,q.y,.28,false)){P.x=q.x;P.y=q.y;PATH.shift();if(!PATH.length){PATH=null;GOAL=null;}return;}
-    const px0=P.x,py0=P.y;const step=Math.min(d,st);move(P,dx/d*step,dy/d*step,.28);solidPush(P);fx=dx/d;fy=dy/d;const sxv=ISO?(dx-dy):dx;if(Math.abs(sxv)>.05)P.face=sxv>0?1:-1;
+    if(d<=Math.max(.03,st)&&traverse(P.x,P.y,q.x,q.y,playerRadius,false)){P.x=q.x;P.y=q.y;PATH.shift();if(!PATH.length){PATH=null;GOAL=null;}return;}
+    const px0=P.x,py0=P.y;const step=Math.min(d,st);move(P,dx/d*step,dy/d*step,playerRadius);solidPush(P);fx=dx/d;fy=dy/d;const sxv=ISO?(dx-dy):dx;if(Math.abs(sxv)>.05)P.face=sxv>0?1:-1;
     stuckT=Math.hypot(P.x-px0,P.y-py0)<st*.35?stuckT+dt:0;if(stuckT>.45){stuckT=0;repath();}}
   function toPlane(cx0,cy0){const r=cv.getBoundingClientRect(),sx=cx0-r.left,sy=cy0-r.top;if(!VIEW)return null;const deck=pickBridge(bridge,VIEW.bridgeProject,VIEW.bridgeUnit,sx,sy);if(deck)return deck;const worldAt=(x,y)=>{if(VIEW.ang)return {x:(x-VIEW.ox0)/VIEW.cw,y:(y-VIEW.oy0)/VIEW.ch};if(VIEW.iso){const a=(x-VIEW.ox0)/VIEW.hw,b=(y-VIEW.oy0)/VIEW.hh;return {x:(a+b)/2,y:(b-a)/2};}return {x:(x-VIEW.ox)/VIEW.s,y:(y-VIEW.oy)/VIEW.s};};if(VIEW.iso){const projection=VIEW.ang?((x,y)=>[VIEW.ox0+x*VIEW.cw,VIEW.oy0+y*VIEW.ch]):((x,y)=>[VIEW.ox0+(x-y)*VIEW.hw,VIEW.oy0+(x+y)*VIEW.hh]);return pickPlanarWalk(sx,sy,worldAt,projection,VIEW.outlineUnit,CF.outline?.elevationPieces,CF.outline?.hillRegions);}return worldAt(sx,sy);}
-  function calcReach(){const a=nodesOf(.28),out=new Float32Array(W*H);let [si,sj]=nOf(P.x,P.y);if(!nfree(a,si,sj,.28)){const g=snapFree(P.x,P.y,.28,1.5);if(!g)return out;[si,sj]=nOf(g.x,g.y);}
-    const seen=new Uint8Array(NW*NH),q=[sj*NW+si];seen[q[0]]=1;for(let h=0;h<q.length;h++){const k=q[h],i=k%NW,j=(k/NW)|0;out[((j/PQ)|0)*W+((i/PQ)|0)]+=1/(PQ*PQ);for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const ni=i+di,nj=j+dj;if(!nfree(a,ni,nj,.28))continue;if(di&&dj&&!(nfree(a,i+di,j,.28)&&nfree(a,i,j+dj,.28)))continue;const nk=nj*NW+ni;if(seen[nk]||(collision.floor||ceilings.length||terrainWalk.terrain.length)&&!clearSeg((i+.5)/PQ,(j+.5)/PQ,(ni+.5)/PQ,(nj+.5)/PQ,.28))continue;seen[nk]=1;q.push(nk);}}
+  function calcReach(){const a=nodesOf(playerRadius),out=new Float32Array(W*H);let [si,sj]=nOf(P.x,P.y);if(!nfree(a,si,sj,playerRadius)){const g=snapFree(P.x,P.y,playerRadius,1.5);if(!g)return out;[si,sj]=nOf(g.x,g.y);}
+    const seen=new Uint8Array(NW*NH),q=[sj*NW+si];seen[q[0]]=1;for(let h=0;h<q.length;h++){const k=q[h],i=k%NW,j=(k/NW)|0;out[((j/PQ)|0)*W+((i/PQ)|0)]+=1/(PQ*PQ);for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const ni=i+di,nj=j+dj;if(!nfree(a,ni,nj,playerRadius))continue;if(di&&dj&&!(nfree(a,i+di,j,playerRadius)&&nfree(a,i,j+dj,playerRadius)))continue;const nk=nj*NW+ni;if(seen[nk]||(collision.floor||ceilings.length||terrainWalk.terrain.length)&&!clearSeg((i+.5)/PQ,(j+.5)/PQ,(ni+.5)/PQ,(nj+.5)/PQ,playerRadius))continue;seen[nk]=1;q.push(nk);}}
     return out;}
   function resetAll(){PATH=null;GOAL=null;REACH=null;camMode=0;setZ(CF.cameraZoom||1);if(chkBox){chkBox.remove();chkBox=null;}TB.firstChild.textContent='Camera: theo nhân vật';start();if(showReach)REACH=calcReach();}
   /* ---- tự kiểm: chạy bằng mã trên đúng cảnh đang chơi (kết quả logic, chưa phải quan sát trực quan) ---- */
   function runCheck(){const res=[],add=(st,n,d)=>res.push([st,n,d||'']);
-    add(free(P.x,P.y,.28)?'ok':'bad','Vị trí hiện tại đứng được');
+    add(free(P.x,P.y,playerRadius)?'ok':'bad','Vị trí hiện tại đứng được');
     const tg=[...(GL?[['Đích',GL]]:[]),...CH.map((c,i)=>['Rương '+(i+1),c]),...NP.map((n,i)=>['NPC '+(n.name||i+1),n]),...DR.map((d,i)=>['Cửa chuyển màn '+(i+1),d])];
-    let far=null;for(const [n,o2] of tg){const g=snapFree(o2.x,o2.y,.28,.9),p=g&&findPath(P.x,P.y,g.x,g.y,.28);add(p?'ok':'bad',n+' tới được (nhân vật r=0.28)',p?'~'+pathLen(p,P.x,P.y).toFixed(1)+' ô, '+p.length+' đoạn thẳng':'không có đường');if(n==='Đích')far=g;}
+    let far=null;for(const [n,o2] of tg){const g=snapFree(o2.x,o2.y,playerRadius,.9),p=g&&findPath(P.x,P.y,g.x,g.y,playerRadius);add(p?'ok':'bad',n+' tới được (nhân vật r='+playerRadius.toFixed(2)+')',p?'~'+pathLen(p,P.x,P.y).toFixed(1)+' ô, '+p.length+' đoạn thẳng':'không có đường');if(n==='Đích')far=g;}
     if(far){const p=findPath(P.x,P.y,far.x,far.y,.45);add(p?'ok':'warn','Đích tới được với vật to (r=0.45)',p?'':'có khe hẹp hơn 0.9 ô trên tuyến');}
     const A=DCL.filter(d=>d.zps&&d.zps.length>=2);let pOk=0,oOk=0;for(const e of A){const zs=decoZones([e]),c=e.zps.map(q=>[e.x+1+(q[0][0]+q[2][0])/2,e.y+1+(q[0][1]+q[2][1])/2]),mid=[(c[0][0]+c[1][0])/2,(c[0][1]+c[1][1])/2];if(c.every(q=>zonesHit(zs,q[0],q[1],.28)))pOk++;if(!zonesHit(zs,mid[0],mid[1],.28))oOk++;}
     if(A.length){add(pOk===A.length?'ok':'bad','Trụ cổng/cửa vòm chặn được ('+pOk+'/'+A.length+')');add(oOk===A.length?'ok':'bad','Lối giữa cổng/cửa vòm đi qua được ('+oOk+'/'+A.length+')');}
@@ -445,7 +447,7 @@ export function play2D(o){
     if(index==null&&activeMartialSetId){const set=activeMartialSet();if(set?.states?.length){if(combatSequence)return;combatSequence={states:[...set.states],index:0};atk.textContent='Bộ: '+set.name;playSkill(combatSequence.states[combatSequence.index++]);return;}}
     if(index!=null){interruptCombatSequence();activeMartialSetId=null;}const next=index==null?Math.max(0,P.actionIndex||0):Math.max(0,Math.min(skillStates.length-1,index));const state=skillStates[next];atk.textContent=(next+1)+'. '+skillLabel(state);playSkill(state);}
   function checkWin(){if(over)return;if(winMode==='kill'&&!E.length&&!hidEn()&&(legacy||EN.some(e=>e.t==='enemy')))end(true);}
-  function solidPush(o){for(const n of [...NP.filter(n=>!n.partyMember),...CH]){const dx=o.x-n.x,dy=o.y-n.y,d=Math.hypot(dx,dy),r=.6;if(d<r&&d>0){const nx=n.x+dx/d*r,ny=n.y+dy/d*r;if(traverse(o.x,o.y,nx,o.y,.28,false,postureHeight(o)))o.x=nx;if(traverse(o.x,o.y,o.x,ny,.28,false,postureHeight(o)))o.y=ny;}}}
+  function solidPush(o){for(const n of [...NP.filter(n=>!n.partyMember),...CH]){const dx=o.x-n.x,dy=o.y-n.y,d=Math.hypot(dx,dy),r=.6;if(d<r&&d>0){const nx=n.x+dx/d*r,ny=n.y+dy/d*r;if(traverse(o.x,o.y,nx,o.y,o===P?playerRadius:mountMetrics(o.mount)?.radius||.28,false,postureHeight(o)))o.x=nx;if(traverse(o.x,o.y,o.x,ny,o===P?playerRadius:mountMetrics(o.mount)?.radius||.28,false,postureHeight(o)))o.y=ny;}}}
   function upd(dt){
     for(const impact of impacts)impact.life-=dt;impacts=impacts.filter(impact=>impact.life>0);
     t+=dt;atkCD-=dt;P.inv-=dt;P.atkT-=dt;P.hitT-=dt;P.pkT=(P.pkT||0)-dt;if(P.pose&&t-(P.pose.startedAt||0)>=AN.clipSec(AN.get(CF.heroAnim),P.pose.state))P.pose=null;if(over||L.dlgOpen){combatSequence=null;return;}
@@ -454,28 +456,28 @@ export function play2D(o){
     if(stick){ix=stick.x;iy=stick.y;}
     if(ix||iy){if(combatSequence)interruptCombatSequence();if(PATH){PATH=null;GOAL=null;}}
     else if(combatSequence&&!P.pose){if(combatSequence.index<combatSequence.states.length)playSkill(combatSequence.states[combatSequence.index++]);else{combatSequence=null;const set=activeMartialSet();atk.textContent=set?'Bộ: '+set.name:'Chiêu';}}
-    if(!over&&!free(P.x,P.y,.28)){const g=snapFree(P.x,P.y,.28,1.5,false);if(g){P.x=g.x;P.y=g.y;}}
+    if(!over&&!free(P.x,P.y,playerRadius)){const g=snapFree(P.x,P.y,playerRadius,1.5,false);if(g){P.x=g.x;P.y=g.y;}}
     if(SIDE){P.vy=Math.min(18,(P.vy||0)+30*dt);if((keys.ArrowUp||keys.w||keys.k||(stick&&stick.y<-.55))&&P.on){P.vy=-11.5;P.on=0;}
-      const mx=(Math.abs(ix)>.15?Math.sign(ix)*Math.min(1,Math.abs(ix)):0)*CF.spd*(moveMode==='walk'?.55:1)*dt;if(mx&&traverse(P.x,P.y,P.x+mx,P.y,.28,false))P.x+=mx;if(Math.abs(ix)>.2){P.face=ix>0?1:-1;fx=ix>0?1:-1;fy=0;}
-      const ny=P.y+P.vy*dt;if(traverse(P.x,P.y,P.x,ny,.28,false)){P.y=ny;P.on=0;}else{if(P.vy>0)P.on=1;P.vy=0;}}
+      const mx=(Math.abs(ix)>.15?Math.sign(ix)*Math.min(1,Math.abs(ix)):0)*CF.spd*(moveMode==='walk'?.55:1)*dt;if(mx&&traverse(P.x,P.y,P.x+mx,P.y,playerRadius,false))P.x+=mx;if(Math.abs(ix)>.2){P.face=ix>0?1:-1;fx=ix>0?1:-1;fy=0;}
+      const ny=P.y+P.vy*dt;if(traverse(P.x,P.y,P.x,ny,playerRadius,false)){P.y=ny;P.on=0;}else{if(P.vy>0)P.on=1;P.vy=0;}}
     else if(PATH&&PATH.length&&!(ix||iy)){followPath(dt);}
-      else{const m=Math.hypot(ix,iy);if(m>.15){ix/=Math.max(m,1);iy/=Math.max(m,1);const sxv=ix;if(ISO&&!ANG){const a2=(ix+iy)/1.4142,b2=(iy-ix)/1.4142;ix=a2;iy=b2;}const speed=CF.spd*(moveMode==='walk'?.55:1)*(P.crouching?.62:1);move(P,ix*speed*dt,iy*speed*dt,.28);solidPush(P);const n=Math.hypot(ix,iy);fx=ix/n;fy=iy/n;if(Math.abs(sxv)>.2)P.face=sxv>0?1:-1;}}
+      else{const m=Math.hypot(ix,iy);if(m>.15){ix/=Math.max(m,1);iy/=Math.max(m,1);const sxv=ix;if(ISO&&!ANG){const a2=(ix+iy)/1.4142,b2=(iy-ix)/1.4142;ix=a2;iy=b2;}const speed=CF.spd*(moveMode==='walk'?.55:1)*(P.crouching?.62:1);move(P,ix*speed*dt,iy*speed*dt,playerRadius);solidPush(P);const n=Math.hypot(ix,iy);fx=ix/n;fy=iy/n;if(Math.abs(sxv)>.2)P.face=sxv>0?1:-1;}}
     for(const [index,n] of partyMembers(NP).entries()){
       const target=companionTarget(P,index),gap=Math.hypot(target.x-n.x,target.y-n.y);
       if(gap<.4)continue;
       n.repath=(n.repath||0)-dt;
-      if(n.repath<=0){n.repath=.65+index*.08;n.followPath=findPath(n.x,n.y,target.x,target.y,.28)||[];}
+      if(n.repath<=0){n.repath=.65+index*.08;n.followPath=findPath(n.x,n.y,target.x,target.y,mountMetrics(n.mount)?.radius||.28)||[];}
       const goal=n.followPath[0];if(!goal)continue;
       const dx=goal.x-n.x,dy=goal.y-n.y,d=Math.hypot(dx,dy);
       if(d<.18){n.followPath.shift();continue;}
       const step=Math.min(d,Math.max(1,CF.spd*.82)*dt),beforeX=n.x,beforeY=n.y;
-      move(n,dx/d*step,dy/d*step,.28);
+      move(n,dx/d*step,dy/d*step,mountMetrics(n.mount)?.radius||.28);
       if(Math.hypot(n.x-beforeX,n.y-beforeY)<.005)n.repath=0;
       n.dx=dx/d;n.dy=dy/d;
     }
     for(const e of E){e.fl-=dt;e.attackReady=(e.attackReady||0)-dt;if(e.pose&&t-(e.pose.startedAt||0)>=AN.clipSec(AN.get(e.anim),e.pose.state))e.pose=null;const dx=P.x-e.x,dy=P.y-e.y,d=Math.hypot(dx,dy);
-      if(e.ai==='chase'||(e.ai!=='still'&&d<e.ch)){move(e,dx/d*e.spd*dt,dy/d*e.spd*dt,.28);}else if(e.ai!=='still'){e.wt-=dt;if(e.wt<=0){e.wt=1+Math.random()*1.5;const a=Math.random()*6.28;e.dx=Math.cos(a)*(Math.random()<.4?0:1);e.dy=Math.sin(a)*(e.dx?1:0);}move(e,e.dx*.8*dt,e.dy*.8*dt,.28);}
-      solidPush(e);if(d<.6&&P.inv<=0&&e.attackReady<=0){const states=AN.combatStates(e.anim);if(states.length){const as=AN.get(e.anim),state=states[(e.actionIndex||0)%states.length],clip=as.st[state];e.actionIndex=(e.actionIndex||0)+1;e.pose={state,direction:AN.dirIdx(as,AN.dirsOf(clip),dx,dy,dx<0?-1:1),startedAt:t};e.attackReady=Math.max(.55,AN.clipSec(as,state)*.9);interruptCombatSequence();P.hp-=e.dmg;addImpact(P.x,P.y,e.dmg,'#ff827a');P.inv=1;P.hitT=.4;const k=d||1;move(P,-dx/k*.7,-dy/k*.7,.28);if(P.hp<=0){end(false);return;}}}}
+      if(e.ai==='chase'||(e.ai!=='still'&&d<e.ch)){move(e,dx/d*e.spd*dt,dy/d*e.spd*dt,mountMetrics(e.mount)?.radius||.28);}else if(e.ai!=='still'){e.wt-=dt;if(e.wt<=0){e.wt=1+Math.random()*1.5;const a=Math.random()*6.28;e.dx=Math.cos(a)*(Math.random()<.4?0:1);e.dy=Math.sin(a)*(e.dx?1:0);}move(e,e.dx*.8*dt,e.dy*.8*dt,mountMetrics(e.mount)?.radius||.28);}
+      solidPush(e);if(d<.6&&P.inv<=0&&e.attackReady<=0){const states=AN.combatStates(e.anim);if(states.length){const as=AN.get(e.anim),state=states[(e.actionIndex||0)%states.length],clip=as.st[state];e.actionIndex=(e.actionIndex||0)+1;e.pose={state,direction:AN.dirIdx(as,AN.dirsOf(clip),dx,dy,dx<0?-1:1),startedAt:t};e.attackReady=Math.max(.55,AN.clipSec(as,state)*.9);interruptCombatSequence();P.hp-=e.dmg;addImpact(P.x,P.y,e.dmg,'#ff827a');P.inv=1;P.hitT=.4;const k=d||1;move(P,-dx/k*.7,-dy/k*.7,playerRadius);if(P.hp<=0){end(false);return;}}}}
     for(const c of CH)if(!c.open&&Math.hypot(c.x-P.x,c.y-P.y)<.7){
       if(!fitsAt(c.x,c.y,.25,c.openHeight)){if(!said)note('Không đủ chỗ để mở nắp rương');continue;}
       c.open=1;P.pkT=1;L.fire('chest',c.id);logEvent('chest','',c.gives==='hp'?c.amt+' máu':c.amt+' điểm');if(c.gives==='hp')P.hp=Math.min(CF.hp,P.hp+c.amt);else score+=c.amt;said={n:{x:c.x,y:c.y,name:'Rương',text:c.gives==='hp'?'+'+c.amt+' máu':'+'+c.amt+' điểm'},t:1.5};}
@@ -563,7 +565,7 @@ export function play2D(o){
       cx.save();
       if(grounded&&!collision.floor?.fits(q.x,q.y,.56))clipOutline(cx,geo,(x,y)=>[pX(x,y),pY(x,y)]);
       cx.fillStyle='#0005';cx.beginPath();
-      cx.ellipse(ox+q.x*s,oy+(q.y+(grounded?0:.32))*s,s*.3,s*.12,0,0,6.3);
+      cx.ellipse(ox+q.x*s,oy+(q.y+(grounded?0:.32))*s,s*(mountMetrics(q.mount)?.radius||.3),s*.12,0,0,6.3);
       cx.fill();cx.restore();
     }
     const actorTop=(q,sid,idx)=>oy+(q.y-(grounded?tileFoot(sheets[sid],idx):.7))*s;
@@ -574,6 +576,16 @@ export function play2D(o){
       const scale=visual*(CF.outline?.surface?top*.75/Math.max(.05,extent):1);
       const x=ox+q.x*s;cx.translate(x,foot);cx.scale(scale,scale);cx.translate(-x,-foot);
     };
+    function drawMount(q){
+      const m=mountMetrics(q.mount);if(!m)return 0;
+      const footX=ox+q.x*s,footY=oy+q.y*s;
+      let drawn=false;
+      if(q.mount.anim){const actor=q.mountActor ||= {x:q.x,y:q.y};actor.x=q.x;actor.y=q.y;
+        drawn=AN.drawChar(cx,actor,q.mount.anim,footX,footY,s,t,{iso:ISO,ang:ANG,grounded,scale:m.scale,moveMode});}
+      if(!drawn&&q.mount.tile){const sh=sheets[q.mount.tile.sid],idx=q.mount.tile.idx;
+        if(sh?.img&&Number.isInteger(idx)&&idx>=0){const size=s*m.scale;tile(q.mount.tile.sid,idx,footX-size/2,footY-size,size,q.face<0);drawn=true;}}
+      return drawn?m.seat:0;
+    }
     function nameplate(q,kind){
       if(CF.presentation!=='rpg')return;
       const info=rpgNameplate(q,kind);if(!info)return;
@@ -585,7 +597,7 @@ export function play2D(o){
     }
     for(const n of ents){if(n.hill){drawRaisedHills(cx,[n.hill],(x,y)=>[pX(x,y),pY(x,y)],s*.44,elevatedPieces);continue;}if(n.elevated){drawElevationPiece(cx,n.elevated,(x,y)=>[pX(x,y),pY(x,y)],s*.44,raisedHills);continue;}if(n.wall){stoneWall(cx,n.wall,ISO?(x,y)=>[pX(x,y),pY(x,y)]:(x,y)=>[ox1+x*s,oy1+y*s],ISO?s*.75:s,w,h,n.geometry||geo,wallImage,sheets);continue;}if(n.cover){
       const d=n.cover,project=ISO?(x,y)=>[pX(x,y),pY(x,y)]:(x,y)=>[ox1+x*s,oy1+y*s];
-      const footprint=actorFootprint(P.x,P.y,.28),ceiling=d.ceiling||housePlanes.get(d.id);
+      const footprint=actorFootprint(P.x,P.y,playerRadius),ceiling=d.ceiling||housePlanes.get(d.id);
       const inside=!!ceiling&&Number.isFinite(lowestCeiling([ceiling],footprint))&&fitsUnderRoof([ceiling],footprint,postureHeight(P));
       cx.globalAlpha=inside?.4:1;
       drawPlacedProp(cx,d,sheets[d.tile?.sid],placedPropFrame(d,project,s,ANG?'angle':ISO?'iso':'top'));
@@ -596,7 +608,7 @@ export function play2D(o){
         drawPlacedProp(cx,d,sh,placedPropFrame(d,project,s,ANG?'angle':ISO?'iso':'top'));
         continue;
       }
-      const sp=ISO?sprOf(d,sh,ANG):(sh?{img:sh.img,tw:sh.tw,cols:sh.cols,margin:sh.margin,sc:d.sc,oy:d.oy||0}:null),ws=((sp?sp.sc:d.sc)||3)*s;const X=ANG?pX(d.x+.5,d.y+1):ISO?pX(d.x+1,d.y+1):ox1+(d.x+.5)*s,Y=ANG?pY(d.x+.5,d.y+1):ISO?pY(d.x+1,d.y+1):oy1+(d.y+1)*s;if(sp&&sp.img){const sx=(d.tile.idx%sp.cols)*(sp.tw+sp.margin),sy=Math.floor(d.tile.idx/sp.cols)*(sp.tw+sp.margin);cx.drawImage(sp.img,sx,sy,sp.tw,sp.tw,X-ws/2+(d.ox||0)*ws,Y-ws+(sp.oy||0)*ws,ws,ws);}if(d.cv)TC.push({d,X,Y,ws});continue;}if(n.grp){const g=n.grp,k2=s*.95/CQ,wp=ANG?g.c.width*s*1.5/CQ:g.c.width*k2,hp=ANG?g.c.height*s*1.5*ANG_R/CQ:g.c.height*k2;cx.drawImage(g.c,pX(g.xc,g.yb)-wp/2,pY(g.xc,g.yb)-hp,wp,hp);continue;}if(ISO){const q=n.p?P:(n.e||n.n||n.c||n.g);ox=pX(q.x,q.y)-q.x*s;oy=pY(q.x,q.y)-q.y*s-bridgeHeight(bridge,q.x,q.y)*bridgeUnit-elevationAt(elevatedPieces,q.x,q.y,raisedHills)*s*.44;}if(n.c){const c=n.c;if(c.tl)tile(c.tl.sid,c.tl.idx,ox+(c.x-.5)*s,oy+(c.y-.5)*s,s,0);else{cx.font=(s*.7)+'px serif';cx.textAlign='center';ico(c.open?'chest2':'chest',ox+c.x*s,oy+c.y*s,s*1.2);}continue;}if(n.g){const g=n.g;if(g.tl)tile(g.tl.sid,g.tl.idx,ox+(g.x-.5)*s,oy+(g.y-.5)*s,s,0);else{cx.font=(s*.8)+'px serif';cx.textAlign='center';ico('flag',ox+g.x*s,oy+g.y*s,s*1.2);}continue;}if(n.n){const q=n.n;actorShadow(q);if(!(q.anim&&AN.drawChar(cx,q,q.anim,ox+q.x*s,oy+q.y*s,s,t,{iso:ISO,ang:ANG,grounded,scale:q.visualScale,height:CF.outline?.surface?q.height:0}))){cx.save();fitActor(q,q.tl.sid,q.tl.idx,q.height||1.2);fbk(q,ox+(q.x-.5)*s,actorTop(q,q.tl.sid,q.tl.idx),s,0);cx.restore();}nameplate(q,'npc');continue;}const q=n.p?P:n.e;actorShadow(q);
+      const sp=ISO?sprOf(d,sh,ANG):(sh?{img:sh.img,tw:sh.tw,cols:sh.cols,margin:sh.margin,sc:d.sc,oy:d.oy||0}:null),ws=((sp?sp.sc:d.sc)||3)*s;const X=ANG?pX(d.x+.5,d.y+1):ISO?pX(d.x+1,d.y+1):ox1+(d.x+.5)*s,Y=ANG?pY(d.x+.5,d.y+1):ISO?pY(d.x+1,d.y+1):oy1+(d.y+1)*s;if(sp&&sp.img){const sx=(d.tile.idx%sp.cols)*(sp.tw+sp.margin),sy=Math.floor(d.tile.idx/sp.cols)*(sp.tw+sp.margin);cx.drawImage(sp.img,sx,sy,sp.tw,sp.tw,X-ws/2+(d.ox||0)*ws,Y-ws+(sp.oy||0)*ws,ws,ws);}if(d.cv)TC.push({d,X,Y,ws});continue;}if(n.grp){const g=n.grp,k2=s*.95/CQ,wp=ANG?g.c.width*s*1.5/CQ:g.c.width*k2,hp=ANG?g.c.height*s*1.5*ANG_R/CQ:g.c.height*k2;cx.drawImage(g.c,pX(g.xc,g.yb)-wp/2,pY(g.xc,g.yb)-hp,wp,hp);continue;}if(ISO){const q=n.p?P:(n.e||n.n||n.c||n.g);ox=pX(q.x,q.y)-q.x*s;oy=pY(q.x,q.y)-q.y*s-bridgeHeight(bridge,q.x,q.y)*bridgeUnit-elevationAt(elevatedPieces,q.x,q.y,raisedHills)*s*.44;}if(n.c){const c=n.c;if(c.tl)tile(c.tl.sid,c.tl.idx,ox+(c.x-.5)*s,oy+(c.y-.5)*s,s,0);else{cx.font=(s*.7)+'px serif';cx.textAlign='center';ico(c.open?'chest2':'chest',ox+c.x*s,oy+c.y*s,s*1.2);}continue;}if(n.g){const g=n.g;if(g.tl)tile(g.tl.sid,g.tl.idx,ox+(g.x-.5)*s,oy+(g.y-.5)*s,s,0);else{cx.font=(s*.8)+'px serif';cx.textAlign='center';ico('flag',ox+g.x*s,oy+g.y*s,s*1.2);}continue;}if(n.n){const q=n.n;actorShadow(q);const seat=drawMount(q);cx.save();cx.translate(0,-seat*s);if(!(q.anim&&AN.drawChar(cx,q,q.anim,ox+q.x*s,oy+q.y*s,s,t,{iso:ISO,ang:ANG,grounded,scale:q.visualScale,height:CF.outline?.surface?q.height:0}))){cx.save();fitActor(q,q.tl.sid,q.tl.idx,q.height||1.2);fbk(q,ox+(q.x-.5)*s,actorTop(q,q.tl.sid,q.tl.idx),s,0);cx.restore();}nameplate(q,'npc');cx.restore();continue;}const q=n.p?P:n.e;actorShadow(q);const seat=drawMount(q);cx.save();cx.translate(0,-seat*s);
       if(n.p){if(P.inv>0&&Math.floor(t*14)%2)continue;
         cx.save();
         if(P.crouching){const y=oy+P.y*s;cx.translate(0,y);cx.scale(1,playerSize.crouching/playerSize.standing);cx.translate(0,-y);}
@@ -605,7 +617,7 @@ export function play2D(o){
           if(CF.outline?.surface)actor.sc=playerSize.standing*.75/Math.max(.05,tileSpan(sheets[actor.tile.sid],actor.tile.idx));
           drawPlacedProp(cx,actor,sheets[actor.tile.sid],placedPropFrame(actor,()=>[ox+P.x*s,oy+P.y*s],ISO?s:s/.75,ISO?'iso':'top'));
         }else if(!(CF.heroAnim&&AN.drawChar(cx,P,CF.heroAnim,ox+P.x*s,oy+P.y*s,s,t,{iso:ISO,ang:ANG,grounded,height:CF.outline?.surface?playerSize.standing:0,pose:P.pose,pk:q.pkT>0,hit:P.hitT>0,moveMode}))){const hs=sheets[CF.hero.sid];if(hs&&/đã gỡ/.test(hs.name)){cx.fillStyle='#e0b050';cx.beginPath();cx.arc(ox+P.x*s,oy+(P.y-.3)*s,s*.3,0,6.3);cx.fill();}else{fitActor(P,CF.hero.sid,CF.hero.idx,playerSize.standing);tile(CF.hero.sid,CF.hero.idx,ox+(P.x-.5)*s,actorTop(P,CF.hero.sid,CF.hero.idx),s,P.face<0);}}cx.restore();}
-      else{const e=n.e;cx.globalAlpha=e.fl>0?.5:1;if(!(e.anim&&AN.drawChar(cx,e,e.anim,ox+e.x*s,oy+e.y*s,s,t,{iso:ISO,ang:ANG,grounded,scale:e.visualScale,height:CF.outline?.surface?e.height:0,pose:e.pose,hit:e.fl>0}))){cx.save();fitActor(e,e.tl.sid,e.tl.idx,e.height||1.2);fbk(e,ox+(e.x-.5)*s,actorTop(e,e.tl.sid,e.tl.idx),s,e.x<P.x);cx.restore();}cx.globalAlpha=1;nameplate(e,'enemy');cx.fillStyle='#000a';cx.fillRect(ox+(e.x-.35)*s,oy+(e.y-.8)*s,s*.7,3);cx.fillStyle='#e74c3c';cx.fillRect(ox+(e.x-.35)*s,oy+(e.y-.8)*s,s*.7*Math.max(0,e.hp)/e.mhp,3);}}
+      else{const e=n.e;cx.globalAlpha=e.fl>0?.5:1;if(!(e.anim&&AN.drawChar(cx,e,e.anim,ox+e.x*s,oy+e.y*s,s,t,{iso:ISO,ang:ANG,grounded,scale:e.visualScale,height:CF.outline?.surface?e.height:0,pose:e.pose,hit:e.fl>0}))){cx.save();fitActor(e,e.tl.sid,e.tl.idx,e.height||1.2);fbk(e,ox+(e.x-.5)*s,actorTop(e,e.tl.sid,e.tl.idx),s,e.x<P.x);cx.restore();}cx.globalAlpha=1;nameplate(e,'enemy');cx.fillStyle='#000a';cx.fillRect(ox+(e.x-.35)*s,oy+(e.y-.8)*s,s*.7,3);cx.fillStyle='#e74c3c';cx.fillRect(ox+(e.x-.35)*s,oy+(e.y-.8)*s,s*.7*Math.max(0,e.hp)/e.mhp,3);}cx.restore();}
     for(const q of TC){const d=q.d,zb=d.zb||[-(d.fx||1),-(d.fy||1),d.fx||1,d.fy||1],x0=d.x+1+zb[0]-.7,y0=d.y+1+zb[1]-.7,ins=P.x>x0&&P.x<x0+zb[2]+1.4&&P.y>y0&&P.y<y0+zb[3]+1.4;d._a=(d._a==null?1:d._a)+((ins?.3:1)-(d._a==null?1:d._a))*.2;const sh=sheets[d.cv.sid];if(!sh||!sh.img)continue;const sx=(d.cv.idx%sh.cols)*(sh.tw+sh.margin),sy=Math.floor(d.cv.idx/sh.cols)*(sh.tw+sh.margin);cx.globalAlpha=d._a;cx.drawImage(sh.img,sx,sy,sh.tw,sh.tw,q.X-q.ws/2+(d.ox||0)*q.ws,q.Y-q.ws+(d.oy||0)*q.ws,q.ws,q.ws);cx.globalAlpha=1;}
     if(ISO)for(const g of OVG){const ins=P.x>g.x0-.4&&P.x<g.x1+.4&&P.y>g.y0-.4&&P.y<g.y1+.4;g.a+=((ins?.35:1)-g.a)*.18;const k2=s*.95/CQ,wp=g.c.width*k2,hp=g.c.height*k2;cx.globalAlpha=g.a;cx.drawImage(g.c,pX(g.xc,g.yb)-wp/2,pY(g.xc,g.yb)-hp,wp,hp);cx.globalAlpha=1;}
     drawSettlementBridge(cx,bridge,bridgeProject,bridgeUnit,true);
@@ -632,7 +644,7 @@ export function play2D(o){
       cx.save();if(collision.floor)clipOutline(cx,collision.floor,Tq);
       cx.fillStyle='rgba(255,64,64,.45)';cx.strokeStyle='#ff9792';
       for(const roof of ceilings){
-        const blocked=roofBlockedFootprint(roof,postureHeight(P),.28);
+        const blocked=roofBlockedFootprint(roof,postureHeight(P),playerRadius);
         if(!blocked)continue;
         const [l,t,r,b]=blocked;
         cx.beginPath();for(const q of [[l,t],[r,t],[r,b],[l,b]])cx.lineTo(...Tq(...q));

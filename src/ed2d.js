@@ -2659,6 +2659,13 @@ export function init2D(root,A){
         const sel=el('select',{class:'num',style:'max-width:100%',onchange:e=>{window.__psid=+e.target.value;draw();}},...vs.map(k=>{const o=el('option',{value:k},(k+1)+'. '+sheets[k].name);if(k===ps)o.selected=true;return o;}));
         const wrap=el('div',{style:'display:flex;flex-wrap:wrap;gap:3px;margin:4px 0;max-height:118px;overflow:auto'});for(let i=n[0];i<n[1];i++)wrap.append(th(ps,i,()=>{set({sid:ps,idx:i});after();draw();},cur&&cur.sid===ps&&cur.idx===i));wrapAll.append(sel,wrap);return wrapAll;};
       const fld=(l,o,k,type,extra)=>{const i=el('input',{type:type||'text',value:o[k],class:'num',style:'width:'+(type==='number'?'72px':'100%')+';box-sizing:border-box',min:extra&&extra.min,max:extra&&extra.max,step:extra&&extra.step});i.oninput=()=>{o[k]=type==='number'?+i.value:i.value;after();};return el('div',{class:'row'},el('span',{class:'lbl'},l),i);};
+      const mountField=owner=>{const m=owner.mount||{};
+        const number=(label,key,def,min,max)=>{const input=el('input',{type:'number',class:'num',value:m[key]??def,min,max,step:.05,style:'width:72px'});input.onchange=()=>{pushUndo();owner.mount ||= {};owner.mount[key]=Math.max(min,Math.min(max,+input.value||def));after();};return el('label',{class:'row'},label,input);};
+        return el('details',{},el('summary',{},'Thú cưỡi · người và thú cùng di chuyển'),el('p',{class:'hint'},'Chọn ảnh hoặc hoạt ảnh của thú; đặt điểm ngồi và bán kính va chạm theo kích thước thật.'),
+          number('Điểm ngồi (ô)','seat',.65,.25,1.5),number('Bán kính va chạm (ô)','radius',.44,.32,.8),number('Cỡ hình thú','scale',1.5,.6,2.5),
+          el('div',{class:'lbl'},'Ảnh thú cưỡi'),picker(()=>owner.mount?.tile,t=>{pushUndo();owner.mount ||= {};owner.mount.tile=t;}),
+          animPick(m,'anim',M.cfg,()=>{owner.mount=m;after();},'Hoạt ảnh thú cưỡi'),
+          btn('Bỏ thú cưỡi',()=>{pushUndo();delete owner.mount;after();draw();}));};
       if(tab==='obj'&&e?.wallLine){
         body.append(el('strong',{},e.name),el('div',{class:'row'},thicknessInput(wallThickness(e),v=>changeWallThickness(e,v)),heightInput(e.wallLine.height??1.25,v=>changeWallHeight(e,v))),
           btn('Xóa đoạn tường',()=>removeStructure(e)));
@@ -2685,7 +2692,7 @@ export function init2D(root,A){
           ...(e.t==='npc'?[el('label',{class:'row'},(()=>{const c=el('input',{type:'checkbox'});c.checked=!!e.partyMember;c.onchange=()=>{pushUndo();e.partyMember=c.checked;after();draw();};return c;})(),'Thành viên tổ đội · theo nhân vật chính'),el('div',{class:'lbl'},'Lời thoại'),(()=>{const t=el('textarea',{rows:3,style:'width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #34485a;background:#16202b;color:#fff;font-size:15px'});t.value=e.text;t.oninput=()=>{e.text=t.value;after();};return t;})()]:[]),
           ...(e.t==='chest'?[el('div',{class:'row'},el('span',{class:'lbl'},'Bên trong'),(()=>{const s=el('select',{class:'num'},el('option',{value:'hp'},'Hồi máu'),el('option',{value:'coin'},'Điểm/tiền'));s.value=e.gives;s.onchange=()=>{e.gives=s.value;after();};return s;})()),fld('Số lượng',e,'amt','number',{min:1,max:99})]:[]),
           ...(e.tile!==undefined&&(e.t==='enemy'||e.t==='npc')?[el('div',{class:'lbl'},'Hình nhân vật:'),picker(()=>e.tile,t=>{e.tile=t;}),btn('🎨 Dùng ô tileset đang chọn làm hình',()=>{const d=stamp.tiles&&stamp.tiles[0];if(!d){toast('Chọn 1 ô trong tab Tileset trước');return;}const q=dec(d);e.tile={sid:q.sid,idx:q.idx};after();draw();})]:[]),
-          ...(e.t==='enemy'||e.t==='npc'?[animPick(e,'anim',M.cfg,after)]:[]),
+          ...(e.t==='enemy'||e.t==='npc'?[animPick(e,'anim',M.cfg,after),mountField(e)]:[]),
           ...entExtra(e,after,draw),
           el('div',{class:'row'},e.wallId?null:btn('⧉ Nhân bản',()=>{pushUndo();const c=JSON.parse(JSON.stringify(e));c.id=Date.now().toString(36);c.x=Math.min(M.w-1,e.x+1);if(e.t==='start')return toast('Chỉ có 1 điểm xuất phát');M.ents.push(c);if(!acceptStructure())return;selId=c.id;after();draw();}),btn('🗑 Xoá',()=>eraseEntity(e)))));
       }
@@ -2708,7 +2715,7 @@ export function init2D(root,A){
         physicalHeightField('Cao khi đứng',C,'playerHeight',actorHeights(C).standing),
         physicalHeightField('Cao khi cúi',C,'crouchHeight',actorHeights(C).crouching,actorHeights(C).standing),
         fld('Máu người chơi',C,'hp','number',{min:1,max:99}),fld('Tốc độ đi (ô/s)',C,'spd','number',{min:1,max:10,step:.1}),fld('Sát thương đòn đánh',C,'dmg','number',{min:1,max:99}),fld('Tầm đánh (ô)',C,'rng','number',{min:.5,max:4,step:.05}),
-        el('div',{class:'lbl'},'Hình nhân vật chính:'),picker(()=>C.hero,t=>{C.hero=t;}),animPick(C,'heroAnim',M.cfg,after,'Hoạt ảnh nhân vật chính')));
+        el('div',{class:'lbl'},'Hình nhân vật chính:'),picker(()=>C.hero,t=>{C.hero=t;}),animPick(C,'heroAnim',M.cfg,after,'Hoạt ảnh nhân vật chính'),mountField(C)));
       }
     }
     else if(tab==='logic'){logicTab(body,M.cfg,M.ents,after,draw);}
