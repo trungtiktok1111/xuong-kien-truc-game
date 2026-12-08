@@ -10,6 +10,8 @@ import {zRaster,decoZones} from './zones.js';
 // Trạng thái: pass | missing | broken | not_assessed  (không có "đạt giả")
 import {el,lsGet,lsSet,toast} from './util.js';
 import {checkLogic} from './logic.js';
+import {mountMetrics} from './mount2d.js';
+import {skillProblems} from './skillProgression2d.js';
 
 const SOLID={cube:1,slab:1,wedge:1,stairs:1,curve:1,pillar:1,panel:1,window:1,rail:1};
 const R=(id,st,txt,why)=>({id,st,txt,why:why||''});
@@ -24,11 +26,11 @@ export function check2D(d0){
   const out=[],E=d.ents||[],cf=d.cfg||{},W=d.w,H=d.h;
   const roofs=E.filter(isRoof),walls=E.filter(e=>e.wallLine),gates=E.filter(e=>e.gateAssembly);
   const context=(walls.length||gates.length||roofs.length)?constructionContext(d0):null;
-  const ceilings=context?.headroom()||[],crouching=actorHeights(cf).crouching;
-  const canPass=(x,y)=>fitsUnderRoof(ceilings,actorFootprint(x,y,.28),crouching);
+  const ceilings=context?.headroom()||[],mounted=mountMetrics(cf.mount),radius=mounted?.radius||.28,clearance=mounted?actorHeights(cf).standing+mounted.seat:actorHeights(cf).crouching;
+  const canPass=(x,y)=>fitsUnderRoof(ceilings,actorFootprint(x,y,radius),clearance);
   const st=E.find(e=>e.t==='start'),goals=E.filter(e=>e.t==='goal'),en=E.filter(e=>e.t==='enemy');
   const cell=e=>Math.floor(e.y)*W+Math.floor(e.x);
-  const passAt=(x,y)=>geometry.free(x,y,.28)&&terrainFootprintFree(cf.outline,x,y,.28,terrainWalk)&&!zr?.[Math.floor(y)*W+Math.floor(x)]&&canPass(x,y);
+  const passAt=(x,y)=>geometry.free(x,y,radius)&&terrainFootprintFree(cf.outline,x,y,radius,terrainWalk)&&!zr?.[Math.floor(y)*W+Math.floor(x)]&&canPass(x,y);
   const startFree=st&&passAt(st.x+.5,st.y+.5);
   if(!E.length){out.push(R('F1','not_assessed','Chưa đặt đối tượng nào: game chạy chế độ cũ (quái rải ngẫu nhiên)','không có dữ liệu để kiểm xuất phát/đích; vào tab 🎯 Đối tượng để đặt'));}
   else{
@@ -45,7 +47,7 @@ export function check2D(d0){
       const stepAllowed=(x,y,nx,ny)=>{
         if(!continuous)return true;
         const ax=x+.5,ay=y+.5,bx=nx+.5,by=ny+.5;
-        if(geometry.floor&&!geometry.floor.sweep(ax,ay,bx,by,.28))return false;
+        if(geometry.floor&&!geometry.floor.sweep(ax,ay,bx,by,radius))return false;
         const samples=terrainWalk.terrain.length||cf.outline?.elevationPieces?.length?15:1;
         // A thin water edge or height change can lie between two free centers.
         let px=ax,py=ay;
@@ -96,6 +98,9 @@ export function check2D(d0){
       violations.slice(0,8).map(v=>v.rule+' · '+v.name+' · X '+v.x.toFixed(2)+' · Y '+v.y.toFixed(2)).join(' | ')):
       R('CANH','pass','Mạng đường, lối tiếp cận, cầu và khoảng trống hiển thị đạt kiểm tra cảnh'));
   }else if(cf.settlement)out.push(R('CANH','not_assessed','Cảnh cũ chưa lưu dữ liệu đối chiếu để kiểm tra tuyến và cầu'));
+  if(mounted)out.push(R('MOUNT','pass','Đường đi đã kiểm với bán kính thú cưỡi '+radius.toFixed(2)+' ô'));
+  if(cf.skillTree?.length){const states=Object.keys((cf.anims||[]).find(a=>a.id===cf.heroAnim)?.st||{}).filter(x=>/^(atk|attack|combo|punch|kick|slash|strike|skill|special|cast|spell|charge)/i.test(x));
+    const problems=skillProblems(states,cf.skillTree);out.push(problems.length?R('SKILL','broken','Cây kỹ năng có '+problems.length+' lỗi',problems.slice(0,5).join(' | ')):R('SKILL','pass','Kỹ năng liên kết clip và điều kiện hợp lệ'));}
   logicRows(out,cf,E);
   paramRows(out,cf,['hp','spd','dmg','rng']);
   common(out,'2d');return out;}

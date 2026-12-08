@@ -13,3 +13,10 @@ test('authored skill needs level, prerequisite and points before upgrade',()=>{
   assert.equal(trainedDamage(5,entries[1],2),13);
   assert.equal(canTrain(entries[2],20,2,ranks),'Kỹ năng chưa được thiết lập để nâng cấp');
 });
+
+test('broken skill dependencies and removed animation clips are detected',async()=>{
+  const {skillProblems}=await import('../src/skillProgression2d.js');
+  const issues=skillProblems(['atk','atk2'],[{state:'atk',prerequisite:'atk2'},{state:'atk2',prerequisite:'atk'},{state:'old'}]);
+  assert.ok(issues.some(x=>x.includes('Vòng tiên quyết')));
+  assert.ok(issues.some(x=>x.includes('không có clip')));
+});

@@ -18,3 +18,22 @@ export function canTrain(entry,level,points,ranks){
   return null;
 }
 export function trainedDamage(base,entry,rank){return Math.max(0,(+base||0)+(entry?.authored?entry.damagePerRank*Math.max(0,+rank||0):0));}
+
+export function skillProblems(states,authored=[]){
+  const list=Array.isArray(authored)?authored:[],valid=new Set(states),byState=new Map(),issues=[];
+  for(const item of list){
+    if(!valid.has(item?.state)){issues.push('Chiêu '+String(item?.state||'?')+' không có clip chiến đấu');continue;}
+    if(byState.has(item.state))issues.push('Trùng chiêu '+item.state);
+    byState.set(item.state,item);
+    if(+item.initialRank>+item.maxRank)issues.push('Cấp ban đầu vượt cấp tối đa: '+item.state);
+  }
+  for(const [state,item] of byState){
+    if(item.prerequisite&&!valid.has(item.prerequisite))issues.push('Thiếu chiêu tiên quyết '+item.prerequisite+' cho '+state);
+    const seen=new Set([state]);let current=item.prerequisite;
+    while(current&&byState.has(current)){
+      if(seen.has(current)){issues.push('Vòng tiên quyết tại '+state);break;}
+      seen.add(current);current=byState.get(current).prerequisite;
+    }
+  }
+  return [...new Set(issues)];
+}

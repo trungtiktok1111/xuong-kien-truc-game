@@ -17,3 +17,13 @@ test('scene check cannot report a route through a thin outline cut',()=>{
  const report=check2D(map(true)).find(r=>r.id==='F4');
  assert.equal(report.st,'broken');
 });
+
+test('scene check uses mounted radius on a narrow route',()=>{
+ const w=20,h=20,loops=[rect(1,10.1,19,10.9)];
+ const base={w,h,blk:Array.from(rasterOutline(loops,w,h),v=>Number(!v)),
+  cfg:{win:'explore',outline:{loops,floorCollision:true}},
+  ents:[{t:'start',x:4,y:10},{t:'goal',x:15,y:10}]};
+ assert.equal(check2D(base).find(r=>r.id==='F4').st,'pass');
+ const mounted={...base,cfg:{...base.cfg,mount:{tile:{sid:2,idx:0},radius:.44}}};
+ assert.equal(check2D(mounted).find(r=>r.id==='F2').st,'broken');
+});
