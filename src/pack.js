@@ -75,16 +75,25 @@ export function checkManifest(man,files){
   const E=[],W=[],A=man.assets||{};
   if(man.format!=='xuong-pack-1'){E.push('format phải là "xuong-pack-1"');return {ok:false,errors:E,warns:W,man};}
   const pr=man.projection||{};
-  if(!Array.isArray(pr.tile)||pr.tile.length!==2)E.push('projection.tile phải là [rộng, cao] của ô sàn (px)');
-  if(!Array.isArray(pr.canvas)||pr.canvas.length!==2)E.push('projection.canvas phải là [rộng, cao] của khung ảnh (px)');
-  if(!Array.isArray(pr.anchor)||pr.anchor.length!==2)E.push('projection.anchor phải là [x,y] tâm mặt sàn trong ảnh (px)');
+  const pair=(a,positive=false)=>Array.isArray(a)&&a.length===2&&a.every(v=>typeof v==='number'&&Number.isFinite(v)&&(!positive||v>0));
+  if(!pair(pr.tile,true))E.push('projection.tile phải là [rộng, cao] dương của ô sàn (px)');
+  if(!pair(pr.canvas,true))E.push('projection.canvas phải là [rộng, cao] dương của khung ảnh (px)');
+  if(!pair(pr.anchor))E.push('projection.anchor phải là [x,y] hữu hạn trong khung ảnh (px)');
+  else if(pair(pr.canvas,true)&&pr.anchor.some((v,i)=>v<0||v>pr.canvas[i]))E.push('projection.anchor nằm ngoài khung ảnh');
   const names=Object.keys(A);if(!names.length)E.push('assets rỗng');
   for(const [k,a] of Object.entries(A)){
     if(!a.png){E.push(k+': thiếu png');continue;}
     if(files&&!files[a.png]){E.push(k+': không thấy tệp '+a.png+' trong zip');}
-    if(a.at&&!(Array.isArray(a.at)&&a.at.length===2))E.push(k+': at phải là [x,y] vị trí đặt ảnh trong khung canvas');
+    if(a.at&&!pair(a.at))E.push(k+': at phải là [x,y] hữu hạn trong khung canvas');
+    if(a.footprint&&(!Array.isArray(a.footprint)||a.footprint.length!==4||a.footprint.some(v=>typeof v!=='number'||!Number.isFinite(v))||a.footprint[2]<=a.footprint[0]||a.footprint[3]<=a.footprint[1]))E.push(k+': footprint phải là [trái,trên,phải,dưới] có diện tích dương');
+    if(a.col&&(!Array.isArray(a.col)||a.col.some(c=>!c||!['circle','rect','poly','seg'].includes(c.k)||
+      (c.k==='circle'&&(!Number.isFinite(c.x)||!Number.isFinite(c.y)||!(c.r>0)))||
+      (c.k==='rect'&&(!Number.isFinite(c.x)||!Number.isFinite(c.y)||!(c.w>0)||!(c.h>0)))||
+      (c.k==='poly'&&(!Array.isArray(c.pts)||c.pts.length<3||c.pts.some(p=>!pair(p))))||
+      (c.k==='seg'&&(!pair(c.a)||!pair(c.b)||c.th!=null&&!(c.th>0))))))E.push(k+': col có hình chặn không hợp lệ');
     if(!a.role||!ROLES[a.role])E.push(k+': vai trò "'+(a.role||'')+'" không hợp lệ');
     if(a.role==='bac'&&a.rise==null)E.push(k+': bậc phải có rise (px)');
+    if(a.rise!=null&&!(typeof a.rise==='number'&&Number.isFinite(a.rise)&&a.rise>=0))E.push(k+': rise phải là cao độ hữu hạn ≥ 0');
     if(a.role==='nen-cao'&&a.rise==null)W.push(k+': nền cao nên có rise (px)');
     if(a.role==='cua'&&!a.state)W.push(k+': cửa nên khai báo state (dong|mo)');
     if(['tuong','cong','cot','ban','ke','den','cay','chau','vat','ruong'].includes(a.role)&&a.solid!==false&&!a.footprint&&!a.col&&!(a.role==='cong'&&a.part&&a.part!=='tru'))W.push(k+': chưa có footprint — coi là "chưa hiệu chỉnh" (vùng chặn tạm)');
