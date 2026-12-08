@@ -24,7 +24,7 @@ jobs:
       - run: |
           mkdir -p site
           cp index.html site/index.html
-          cp -R anim m3d nen scene scenery vat demo-wuxia site/
+          cp -R anim m3d nen scene scenery vat demo-wuxia showcase site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
