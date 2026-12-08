@@ -42,9 +42,8 @@ async function main(){
   const deco=(id,x,y,sid,sc,walk=false)=>({id,t:'deco',x,y,name:id,tile:{sid,idx:0},placedProp:true,sc,fx:2,fy:2,walk,flat:false});
   const stone=(name,x,y,kind,sc=2)=>({...deco(name,x,y,props[kind],sc),fx:1,fy:1});
   const walls=[];
-  for(let x=7;x<=17;x++)walls.push(stone('Tường Bắc '+x,x,5,x===12?'stoneWallArchway_E':'stoneWall_E'));
+  for(let x=7;x<=12;x++)walls.push(stone('Tường Bắc '+x,x,5,x===12?'stoneWallArchway_E':'stoneWall_E'));
   for(let y=6;y<=11;y++)walls.push(stone('Tường Tây '+y,6,y,'stoneWall_W'));
-  for(const [x,y] of [[7,6],[17,6],[7,11],[16,14]])walls.push(stone('Cột đá '+x+'-'+y,x,y,'stoneColumn_E',1.35));
   walls.push(stone('Thùng hàng',16,9,'barrelsStacked_E',1.3),stone('Kiện hàng',17,10,'woodenCrates_E',1.3));
   const actor=(id,t,name,x,y,extra={})=>({id,t,name,x,y,tile:{sid:5,idx:0},visualScale:.78,...extra});
   const ents=[{id:'start',t:'start',x:11,y:10},deco('Đình Thanh Trúc',5,5,6,2.2),
