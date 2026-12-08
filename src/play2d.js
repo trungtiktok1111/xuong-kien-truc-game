@@ -11,6 +11,7 @@ import {gateWalls} from './gate2d.js';
 import {automaticPaintZones,estimateContact,makePaintProfile,paintedPieces,roofTextureDirection,sceneEntityLayer} from './placement2d.js';
 import {sortSceneDepth} from './occlusion2d.js';
 import {rpgStatus,rpgNameplate} from './rpgPresentation.js';
+import {equipmentStats} from './equipment2d.js';
 import {tileFoot,tileSpan} from './spriteFoot.js';
 import {mapCollision} from './mapCollision.js';
 import {outline2D,clipOutline,stoneBackdrop,drawFloorSlab,stoneWall,outlineWallImage,drawFloorCollision} from './outline2d.js';
@@ -50,7 +51,7 @@ function playPaintZones(map,sheets){
 }
 
 export function play2D(o){
-  const M={...o.M,blk:restoreElevationWalkBlocks(o.M.blk,o.M.cfg?.outline,o.M.w,o.M.h)},W=M.w,H=M.h,sheets=o.sheets;const CF=Object.assign({hp:5,spd:4.2,dmg:1,rng:1.35,hero:{sid:TD,idx:HERO},win:'explore'},M.cfg||{});const EN=(M.ents||[]).filter(e=>!(CF.assetDraft&&e.assetKey==='hero')).map(e=>e.door?Object.assign({},e,{door:Object.assign({},e.door)}):e),legacy=false;const VW=CF.view||'rpg',SIDE=VW==='side',ISO=VW==='iso',ANG=ISO&&CF.proj==='angle',decos=EN.filter(e=>e.t==='deco');
+  const M={...o.M,blk:restoreElevationWalkBlocks(o.M.blk,o.M.cfg?.outline,o.M.w,o.M.h)},W=M.w,H=M.h,sheets=o.sheets;const CF=Object.assign({hp:5,spd:4.2,dmg:1,rng:1.35,hero:{sid:TD,idx:HERO},win:'explore'},M.cfg||{});const equipped=equipmentStats(CF.equipment);CF.hp=Math.max(1,(+CF.hp||5)+equipped.hp);CF.dmg=Math.max(0,(+CF.dmg||0)+equipped.damage);const EN=(M.ents||[]).filter(e=>!(CF.assetDraft&&e.assetKey==='hero')).map(e=>e.door?Object.assign({},e,{door:Object.assign({},e.door)}):e),legacy=false;const VW=CF.view||'rpg',SIDE=VW==='side',ISO=VW==='iso',ANG=ISO&&CF.proj==='angle',decos=EN.filter(e=>e.t==='deco');
   const bridge=CF.settlement?.plan?.bridge;
   const terrainWalk=terrainNavigation(CF.outline);
   const build=decos.some(isRoof)?constructionContext(M):null;
@@ -153,7 +154,16 @@ export function play2D(o){
     const strip=el('div',{style:'position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 8px);transform:translateX(-50%);display:flex;gap:3px;padding:5px;background:#171a1eea;border:1px solid #9b8967;border-radius:8px;z-index:4;max-width:calc(100vw - 110px);overflow-x:auto'});
     const buttons=skillStates.slice(0,9).map((state,index)=>{const button=el('button',{type:'button',title:skillLabel(state),style:'min-width:42px;height:42px;border:1px solid #665f4b;border-radius:5px;background:#2b343b;color:#fff;cursor:pointer;font:600 12px system-ui',onclick:e=>{e.stopPropagation();interruptCombatSequence();activeMartialSetId=null;P.actionIndex=index;skillSelect.value=String(index);atk.textContent=(index+1)+'. '+skillLabel(state);}},el('span',{},String(index+1)),el('small',{style:'display:block;font-size:10px;max-width:72px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'},skillLabel(state)));strip.append(button);return button;});
     if(!buttons.length)strip.append(el('span',{style:'padding:8px;color:#c9c1b2'},'Chưa nhập hoạt ảnh kỹ năng'));
-    ov.append(status,strip);
+    const gearButton=el('button',{type:'button',style:'position:absolute;left:10px;top:calc(env(safe-area-inset-top) + 8px);z-index:5;background:#292e34;color:#f1dfba;border:1px solid #998660;border-radius:6px;padding:8px;cursor:pointer',onclick:e=>{e.stopPropagation();gearPanel.hidden=!gearPanel.hidden;}},'Trang bị');
+    const gearPanel=el('section',{hidden:true,style:'position:absolute;left:10px;top:calc(env(safe-area-inset-top) + 45px);width:min(320px,86vw);max-height:65vh;overflow:auto;background:#15191eef;color:#f2e8d4;border:1px solid #998660;border-radius:8px;padding:12px;z-index:6;font:13px system-ui;box-shadow:0 6px 24px #000b'},
+      el('strong',{},'Thông tin nhân vật'),el('div',{style:'margin:8px 0'},'Máu tối đa: '+CF.hp+' · Sát thương: '+CF.dmg));
+    for(const entry of equipped.equipped){const row=el('div',{style:'display:flex;align-items:center;gap:8px;min-height:42px;border-top:1px solid #615744;padding:4px 0'});
+      const icon=el('canvas',{width:36,height:36,style:'background:#283138;border:1px solid #665b45;border-radius:4px;flex:none'});
+      const tile=entry.item?.tile,sh=sheets[tile?.sid];if(sh?.img&&Number.isInteger(tile?.idx)&&tile.idx>=0){const g=icon.getContext('2d');g.drawImage(sh.img,(tile.idx%sh.cols)*(sh.tw+sh.margin),Math.floor(tile.idx/sh.cols)*(sh.tw+sh.margin),sh.tw,sh.tw,0,0,36,36);}
+      row.append(icon,el('span',{},entry.label+' · '+(entry.item?entry.item.name:'Trống')+(entry.hp?' · +'+entry.hp+' máu':'')+(entry.damage?' · +'+entry.damage+' sát thương':'')));gearPanel.append(row);}
+    gearPanel.append(el('button',{type:'button',style:'margin-top:8px',onclick:()=>{gearPanel.hidden=true;}},'Đóng'));
+    ov.append(status,strip,gearButton,gearPanel);
+
     updateRpgHud=()=>{const model=rpgStatus(P.hp,CF.hp,skillStates,P.actionIndex);fill.style.width=model.percent+'%';label.lastChild.textContent=model.hp+' / '+model.maxHp;buttons.forEach((button,i)=>{button.style.borderColor=model.slots[i].selected?'#e6c66c':'#665f4b';button.style.background=model.slots[i].selected?'#69502b':'#2b343b';});};
   }
   const placementZones=playPaintZones(M,sheets);

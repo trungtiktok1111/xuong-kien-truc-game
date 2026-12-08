@@ -2697,6 +2697,14 @@ export function init2D(root,A){
           select.value=C.presentation==='rpg'?'rpg':'simple';select.onchange=()=>{pushUndo();C.presentation=select.value;after();};return select;})()),
         el('label',{class:'row'},'Tên nhân vật chính',el('input',{type:'text',class:'num',value:C.heroName||'',maxlength:36,
           placeholder:'Nhân vật chính','aria-label':'Tên nhân vật chính',oninput:e=>{C.heroName=e.target.value;after();}})),
+        el('details',{},el('summary',{},'Trang bị nhân vật'),el('p',{class:'hint'},'Chọn ảnh biểu tượng từ tileset. Máu và sát thương cộng vào chỉ số khi chơi.'),
+          ...[['weapon','Vũ khí'],['head','Đầu'],['body','Áo giáp'],['feet','Giày'],['accessory','Trang sức']].map(([key,label])=>{
+            const item=C.equipment?.[key]||{name:'',hp:0,damage:0};
+            const field=(title,prop,type)=>{const input=el('input',{type,value:item[prop]||'',class:'num',min:type==='number'?0:undefined,max:type==='number'?999:undefined});input.onchange=()=>{pushUndo();C.equipment ||= {};C.equipment[key] ||= {name:'',hp:0,damage:0};C.equipment[key][prop]=type==='number'?Math.max(0,Math.min(999,+input.value||0)):input.value.slice(0,48);after();};return el('label',{class:'row'},title,input);};
+            return el('details',{style:'margin:6px 0;border:1px solid #34485a;padding:6px;border-radius:6px'},
+              el('summary',{},label),field('Tên','name','text'),field('Cộng máu','hp','number'),field('Cộng sát thương','damage','number'),
+              el('div',{class:'lbl'},'Biểu tượng'),picker(()=>C.equipment?.[key]?.tile,t=>{pushUndo();C.equipment ||= {};C.equipment[key] ||= {name:'',hp:0,damage:0};C.equipment[key].tile=t;}),
+              btn('Bỏ trang bị',()=>{pushUndo();delete C.equipment?.[key];after();draw();}));})),
         physicalHeightField('Cao khi đứng',C,'playerHeight',actorHeights(C).standing),
         physicalHeightField('Cao khi cúi',C,'crouchHeight',actorHeights(C).crouching,actorHeights(C).standing),
         fld('Máu người chơi',C,'hp','number',{min:1,max:99}),fld('Tốc độ đi (ô/s)',C,'spd','number',{min:1,max:10,step:.1}),fld('Sát thương đòn đánh',C,'dmg','number',{min:1,max:99}),fld('Tầm đánh (ô)',C,'rng','number',{min:.5,max:4,step:.05}),
