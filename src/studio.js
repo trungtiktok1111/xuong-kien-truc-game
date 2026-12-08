@@ -72,7 +72,7 @@ export function openStudio(editor,{showChecks=false}={}){
     action('Mở dự án',()=>openProjectFile(editor,refresh))),
    el('div',{class:'row'},
     action('Ráp cảnh 2D',()=>{root.remove();editor.showAssembly();}),
-    action('Đường bao và vật liệu',()=>{root.remove();editor.openMaterials();}),
+    action('Thiết kế mặt bằng',()=>{root.remove();editor.openOutline();}),
     action('Thư viện cảnh ZIP',()=>{root.remove();editor.showStockScenes();})),
    el('div',{class:'row'},action('Mở sân thử trong trình sửa',async()=>{root.remove();try{await editor.openWuxiaCourtyard();}catch(e){toast('Không mở được sân thử: '+e.message);}})),
    el('div',{class:'row'},action('Xem mẫu kỹ thuật Kenney',()=>openKenneyGame().catch(e=>toast('Không mở được mẫu: '+e.message)))),
