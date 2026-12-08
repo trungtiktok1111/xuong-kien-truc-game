@@ -9,6 +9,7 @@ import {constructionContext,isRoof,roofBearing,roofOnGround,headroomIssue} from 
 import {builtWallFaces,isMapLink,portalAnchor} from './wall2d.js';
 import {gateWalls} from './gate2d.js';
 import {automaticPaintZones,estimateContact,makePaintProfile,paintedPieces,roofTextureDirection,sceneEntityLayer} from './placement2d.js';
+import {sortSceneDepth} from './occlusion2d.js';
 import {tileFoot,tileSpan} from './spriteFoot.js';
 import {mapCollision} from './mapCollision.js';
 import {outline2D,clipOutline,stoneBackdrop,drawFloorSlab,stoneWall,outlineWallImage,drawFloorCollision} from './outline2d.js';
@@ -59,7 +60,7 @@ export function play2D(o){
     const support=roofBearing(e,build);
     return support?[{...e,roofBase:support.base,roofRise:support.rise,ceiling:roofPlane(e,support)}]:[roofOnGround(e)];
   });
-  const coverDepth=e=>e.tiledLayer===undefined?e.y+(ANG?0:e.x):tiledDepth(e,W,H,ANG);
+  const coverDepth=e=>e.tiledLayer===undefined?(ANG?e.y+1:e.x+e.y+2):tiledDepth(e,W,H,ANG);
   const housePlanes=new Map(houseCeilings.map(plane=>[plane.id,plane]));
   const covers=DCL.filter(d=>!d.groundedRoof&&d.placedProp&&sceneEntityLayer(d)===3&&(isRoof(d)||d.tiledLayer!==undefined)).sort((a,b)=>coverDepth(a)-coverDepth(b));
   const coverSet=new Set(covers);
@@ -501,12 +502,12 @@ export function play2D(o){
     const kk=(x,y)=>{let k=ANG?y:x+y;if(elevationAt(elevatedPieces,x,y,raisedHills)>0||stairFootForeground(elevatedPieces,x,y,ANG)>0||foregroundHillLayer(raisedHills,x,y,ANG)>0||elevatedPieces.some(piece=>piece.route&&pointInRegions([x,y],[walkApproachLoops(piece)])))k=Math.max(k,hillDepth+.02);if(ANG||!RC.length)return k;for(const r of RC){if(x<r.x0-2||x>r.x1+2||y<r.y0-2||y>r.y1+2)continue;const fr=x>=r.x1||y>=r.y1,bh=x<=r.x0||y<=r.y0;if(fr&&!bh)k=Math.max(k,r.K+.001);else if(bh&&!fr)k=Math.min(k,r.K-.001);}return k;};
     const builtWalls=[...builtWallFaces(DCL,ANG||!ISO),...DCL.flatMap(e=>gateWalls(e,ANG||!ISO))].filter(wall=>!hillCoversWall(wall,hillZones)).map(wall=>({wall,k:wall.k,y:(wall.a[1]+wall.b[1])/2}));
     const tunnelGeo=ISO&&CF.outline?.surface?tunnelSurfaceWalls(W,H,CF.outline.surface,ANG,!!CF.outlineTemplate):null;
-    const ents=[...builtWalls,...(visibleGeo?visibleGeo.walls.map(wall=>({wall,k:wall.k})):[]),...(tunnelGeo?tunnelGeo.walls.filter(wall=>!hillCoversWall(wall,hillZones)).map(wall=>({wall,k:wall.k,geometry:tunnelGeo})):[]),...raisedHills.map(hill=>({hill,k:hill.loops.flat().reduce((max,[x,y])=>Math.max(max,ANG?y:x+y),-Infinity)})),{y:P.y,x:P.x,p:1,k:kk(P.x,P.y)},...E.map(e=>({y:e.y,x:e.x,e,k:kk(e.x,e.y)})),...NP.map(n=>({y:n.y,x:n.x,n,k:kk(n.x,n.y)})),...CH.map(c=>({y:c.y,x:c.x,c,k:kk(c.x,c.y)})),...(GL?[{y:GL.y,x:GL.x,g:GL,k:kk(GL.x,GL.y)}]:[]),...(ISO?GR.map(g=>({y:g.yb,x:g.xc,grp:g})):[]),...DCL.filter(d=>!d.wallLine&&!coverSet.has(d)).map(d=>({y:d.flat?-1e4+d.y:d.y,x:d.flat?-1e4+d.x:d.x+1,dc:d,k:d.tiledLayer!==undefined?tiledDepth(d,W,H,ANG):d.placedProp?(ANG?d.y+1:d.x+d.y+2):ANG?(d.flat?-1e4+d.y:depthAng(d)):undefined}))].sort(ISO?((a,b)=>(a.k!=null?a.k:a.x+a.y)-(b.k!=null?b.k:b.x+b.y)):((a,b)=>a.y-b.y));
+    const ents=sortSceneDepth([...builtWalls,...(visibleGeo?visibleGeo.walls.map(wall=>({wall,k:wall.k})):[]),...(tunnelGeo?tunnelGeo.walls.filter(wall=>!hillCoversWall(wall,hillZones)).map(wall=>({wall,k:wall.k,geometry:tunnelGeo})):[]),...raisedHills.map(hill=>({hill,k:hill.loops.flat().reduce((max,[x,y])=>Math.max(max,ANG?y:x+y),-Infinity)})),{y:P.y,x:P.x,p:1,k:kk(P.x,P.y)},...E.map(e=>({y:e.y,x:e.x,e,k:kk(e.x,e.y)})),...NP.map(n=>({y:n.y,x:n.x,n,k:kk(n.x,n.y)})),...CH.map(c=>({y:c.y,x:c.x,c,k:kk(c.x,c.y)})),...(GL?[{y:GL.y,x:GL.x,g:GL,k:kk(GL.x,GL.y)}]:[]),...(ISO?GR.map(g=>({y:g.yb,x:g.xc,grp:g})):[]),...DCL.filter(d=>!d.wallLine&&!coverSet.has(d)).map(d=>({y:d.flat?-1e4+d.y:d.y,x:d.flat?-1e4+d.x:d.x+1,dc:d,k:d.tiledLayer!==undefined?tiledDepth(d,W,H,ANG):d.placedProp?(ANG?d.y+1:d.x+d.y+2):ANG?(d.flat?-1e4+d.y:depthAng(d)):undefined})),...covers.map(d=>({x:d.x+1,y:d.y+1,cover:d,k:coverDepth(d)}))]);
     for(const elevated of elevatedPieces)ents.push({elevated,k:elevated.route?hillDepth+.01:Math.max(hillDepth+.01,elevated.loops.flat().reduce((max,[x,y])=>Math.max(max,ANG?y:x+y),-Infinity))});
     if(elevatedPieces.length||raisedHills.length){
       for(const entry of ents)entry.sceneLayer=entry.hill?.layer||entry.elevated?.layer||
         (entry.x!=null?Math.max(layerAt(elevatedPieces,raisedHills,entry.x,entry.y),stairFootForeground(elevatedPieces,entry.x,entry.y,ANG),entry.p||entry.e||entry.n?foregroundHillLayer(raisedHills,entry.x,entry.y,ANG):0):1);
-      ents.sort((a,b)=>a.sceneLayer-b.sceneLayer||(a.k!=null?a.k:a.x+a.y)-(b.k!=null?b.k:b.x+b.y));
+      sortSceneDepth(ents,true,true);
     }
     const ox1=ox,oy1=oy,TC=[];
     const grounded=!!geo;
@@ -525,7 +526,14 @@ export function play2D(o){
       const scale=visual*(CF.outline?.surface?top*.75/Math.max(.05,extent):1);
       const x=ox+q.x*s;cx.translate(x,foot);cx.scale(scale,scale);cx.translate(-x,-foot);
     };
-    for(const n of ents){if(n.hill){drawRaisedHills(cx,[n.hill],(x,y)=>[pX(x,y),pY(x,y)],s*.44,elevatedPieces);continue;}if(n.elevated){drawElevationPiece(cx,n.elevated,(x,y)=>[pX(x,y),pY(x,y)],s*.44,raisedHills);continue;}if(n.wall){stoneWall(cx,n.wall,ISO?(x,y)=>[pX(x,y),pY(x,y)]:(x,y)=>[ox1+x*s,oy1+y*s],ISO?s*.75:s,w,h,n.geometry||geo,wallImage,sheets);continue;}if(n.dc){const d=n.dc,sh=d.tile&&sheets[d.tile.sid];
+    for(const n of ents){if(n.hill){drawRaisedHills(cx,[n.hill],(x,y)=>[pX(x,y),pY(x,y)],s*.44,elevatedPieces);continue;}if(n.elevated){drawElevationPiece(cx,n.elevated,(x,y)=>[pX(x,y),pY(x,y)],s*.44,raisedHills);continue;}if(n.wall){stoneWall(cx,n.wall,ISO?(x,y)=>[pX(x,y),pY(x,y)]:(x,y)=>[ox1+x*s,oy1+y*s],ISO?s*.75:s,w,h,n.geometry||geo,wallImage,sheets);continue;}if(n.cover){
+      const d=n.cover,project=ISO?(x,y)=>[pX(x,y),pY(x,y)]:(x,y)=>[ox1+x*s,oy1+y*s];
+      const footprint=actorFootprint(P.x,P.y,.28),ceiling=d.ceiling||housePlanes.get(d.id);
+      const inside=!!ceiling&&Number.isFinite(lowestCeiling([ceiling],footprint))&&fitsUnderRoof([ceiling],footprint,postureHeight(P));
+      cx.globalAlpha=inside?.4:1;
+      drawPlacedProp(cx,d,sheets[d.tile?.sid],placedPropFrame(d,project,s,ANG?'angle':ISO?'iso':'top'));
+      cx.globalAlpha=1;continue;
+    }if(n.dc){const d=n.dc,sh=d.tile&&sheets[d.tile.sid];
       if(d.placedProp){
         const project=ISO?(x,y)=>[pX(x,y),pY(x,y)]:(x,y)=>[ox1+x*s,oy1+y*s];
         drawPlacedProp(cx,d,sh,placedPropFrame(d,project,s,ANG?'angle':ISO?'iso':'top'));
@@ -543,14 +551,6 @@ export function play2D(o){
       else{const e=n.e;cx.globalAlpha=e.fl>0?.5:1;if(!(e.anim&&AN.drawChar(cx,e,e.anim,ox+e.x*s,oy+e.y*s,s,t,{iso:ISO,ang:ANG,grounded,scale:e.visualScale,height:CF.outline?.surface?e.height:0,pose:e.pose,hit:e.fl>0}))){cx.save();fitActor(e,e.tl.sid,e.tl.idx,e.height||1.2);fbk(e,ox+(e.x-.5)*s,actorTop(e,e.tl.sid,e.tl.idx),s,e.x<P.x);cx.restore();}cx.globalAlpha=1;cx.fillStyle='#000a';cx.fillRect(ox+(e.x-.35)*s,oy+(e.y-.8)*s,s*.7,3);cx.fillStyle='#e74c3c';cx.fillRect(ox+(e.x-.35)*s,oy+(e.y-.8)*s,s*.7*Math.max(0,e.hp)/e.mhp,3);}}
     for(const q of TC){const d=q.d,zb=d.zb||[-(d.fx||1),-(d.fy||1),d.fx||1,d.fy||1],x0=d.x+1+zb[0]-.7,y0=d.y+1+zb[1]-.7,ins=P.x>x0&&P.x<x0+zb[2]+1.4&&P.y>y0&&P.y<y0+zb[3]+1.4;d._a=(d._a==null?1:d._a)+((ins?.3:1)-(d._a==null?1:d._a))*.2;const sh=sheets[d.cv.sid];if(!sh||!sh.img)continue;const sx=(d.cv.idx%sh.cols)*(sh.tw+sh.margin),sy=Math.floor(d.cv.idx/sh.cols)*(sh.tw+sh.margin);cx.globalAlpha=d._a;cx.drawImage(sh.img,sx,sy,sh.tw,sh.tw,q.X-q.ws/2+(d.ox||0)*q.ws,q.Y-q.ws+(d.oy||0)*q.ws,q.ws,q.ws);cx.globalAlpha=1;}
     if(ISO)for(const g of OVG){const ins=P.x>g.x0-.4&&P.x<g.x1+.4&&P.y>g.y0-.4&&P.y<g.y1+.4;g.a+=((ins?.35:1)-g.a)*.18;const k2=s*.95/CQ,wp=g.c.width*k2,hp=g.c.height*k2;cx.globalAlpha=g.a;cx.drawImage(g.c,pX(g.xc,g.yb)-wp/2,pY(g.xc,g.yb)-hp,wp,hp);cx.globalAlpha=1;}
-    for(const d of covers){
-      const project=ISO?(x,y)=>[pX(x,y),pY(x,y)]:(x,y)=>[ox1+x*s,oy1+y*s];
-      const footprint=actorFootprint(P.x,P.y,.28);
-      const ceiling=d.ceiling||housePlanes.get(d.id);
-      const inside=!!ceiling&&Number.isFinite(lowestCeiling([ceiling],footprint))&&fitsUnderRoof([ceiling],footprint,postureHeight(P));
-      cx.globalAlpha=inside?.4:1;
-      drawPlacedProp(cx,d,sheets[d.tile?.sid],placedPropFrame(d,project,s,ANG?'angle':ISO?'iso':'top'));
-    }
     drawSettlementBridge(cx,bridge,bridgeProject,bridgeUnit,true);
     cx.globalAlpha=1;
     if(ISO&&FOG)drawFog(cx,w,h,FOG,t,(P.x-P.y)*s*.75,(P.x+P.y)*s*.375);
