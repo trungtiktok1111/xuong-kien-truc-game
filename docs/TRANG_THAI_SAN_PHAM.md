@@ -36,7 +36,7 @@ Các ảnh tham chiếu chỉ xác định kiểu cảnh và nhu cầu của cô
 | Dựng đường, tường và nhiều cảnh | Nối mép, độ rộng, tường/cổng và vị trí liên kết màn do người thiết kế kiểm soát; cùng một bản đồ cho editor và runtime. | Có công cụ tuyến và liên kết; chưa nghiệm thu cảnh đông với nhiều bộ ảnh. |
 | Va chạm và tầng cao | Vùng chặn theo chân, cửa động, cầu/bậc/dốc nối đúng cao độ; click-to-move phải theo đúng mặt đi được. Báo cáo kiểm tuyến dùng biên liên tục và bán kính nhân vật, không chỉ xét ô thô. | Có mã di chuyển và phép kiểm biên; đã có test khe đường bao mỏng. Chưa chứng minh tất cả cầu thang/cầu bằng chơi thử. |
 | Che khuất và đông nhân vật | Đặt người, ngựa, cây, mái, vật cao theo điểm chân và chiều cao; thay đổi thứ tự trước/sau khi di chuyển. | Có một số quy tắc mái/chiều cao; cưỡi ngựa và cảnh đông chưa nghiệm thu. |
-| Hiệu ứng, kỹ năng và giao diện | VFX bám điểm phát và thời gian; ô kỹ năng, trang bị, chat, nhóm và bản đồ nhỏ đọc cùng dữ liệu runtime. | Chưa có bằng chứng đạt đủ tổ hợp này; không coi ảnh giao diện mẫu là chức năng. |
+| Hiệu ứng, kỹ năng và giao diện | VFX bám điểm phát và thời gian; ô kỹ năng, trang bị, chat, nhóm và bản đồ nhỏ đọc cùng dữ liệu runtime. | Đã thêm chế độ giao diện nhập vai lấy máu, clip kỹ năng và tên NPC/quái từ dữ liệu thật. Chưa có trang bị, nhóm, chat hay kiểm trực quan toàn luồng; không coi ảnh giao diện mẫu là chức năng. |
 | Hiệu năng và phát hành | Cảnh đông nhân vật/hiệu ứng vẫn thao tác được; web và Windows mở cùng dự án, không mất ảnh tùy chỉnh. | Có build và kiểm hàm; cần đo khung hình và thử bản cài với cảnh thực tế. |
 
 ## Điều kiện nghiệm thu trước khi gọi là công cụ hoàn chỉnh
