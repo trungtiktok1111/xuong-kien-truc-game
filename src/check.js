@@ -46,9 +46,14 @@ export function check2D(d0){
         if(!continuous)return true;
         const ax=x+.5,ay=y+.5,bx=nx+.5,by=ny+.5;
         if(geometry.floor&&!geometry.floor.sweep(ax,ay,bx,by,.28))return false;
-        if(!elevationStepAllowed(cf.outline?.elevationPieces,cf.outline?.hillRegions,ax,ay,bx,by))return false;
-        // A thin obstruction can lie between two free cell centers.
-        for(let n=1;n<4;n++)if(!passAt(ax+(bx-ax)*n/4,ay+(by-ay)*n/4))return false;
+        const samples=terrainWalk.terrain.length||cf.outline?.elevationPieces?.length?15:1;
+        // A thin water edge or height change can lie between two free centers.
+        let px=ax,py=ay;
+        for(let n=1;n<=samples;n++){
+          const qx=ax+(bx-ax)*n/samples,qy=ay+(by-ay)*n/samples;
+          if(!passAt(qx,qy)||!elevationStepAllowed(cf.outline?.elevationPieces,cf.outline?.hillRegions,px,py,qx,qy))return false;
+          px=qx;py=qy;
+        }
         return true;
       };
       const seen=bfs2(d,Math.floor(st.x),Math.floor(st.y),allowed,stepAllowed);
