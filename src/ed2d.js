@@ -2666,6 +2666,19 @@ export function init2D(root,A){
           el('div',{class:'lbl'},'Ảnh thú cưỡi'),picker(()=>owner.mount?.tile,t=>{pushUndo();owner.mount ||= {};owner.mount.tile=t;}),
           animPick(m,'anim',M.cfg,()=>{owner.mount=m;after();},'Hoạt ảnh thú cưỡi'),
           btn('Bỏ thú cưỡi',()=>{pushUndo();delete owner.mount;after();draw();}));};
+      const skillTreeField=C=>{
+        C.heroLevel ??= 1;C.skillPoints ??= 5;const states=makeAnims(C,sheets).combatStates(C.heroAnim),tree=C.skillTree||[];
+        const container=el('details',{},el('summary',{},'Cây kỹ năng · cấp, điểm và chiêu liên kết'),
+          el('p',{class:'hint'},'Mỗi kỹ năng gắn với một clip chiến đấu đã nhập. Kỹ năng chưa thiết lập vẫn hoạt động theo cách cũ.'));
+        container.append(fld('Cấp nhân vật',C,'heroLevel','number',{min:1,max:99}),fld('Điểm kỹ năng ban đầu',C,'skillPoints','number',{min:0,max:999}));
+        if(!states.length)container.append(el('p',{class:'hint'},'Hãy nhập hoạt ảnh chiến đấu và chọn hoạt ảnh nhân vật chính trước.'));
+        for(const state of states){const item=tree.find(x=>x.state===state),row=el('details',{style:'border:1px solid #34485a;margin:5px 0;padding:6px;border-radius:6px'},el('summary',{},(item?.name||state)+' · '+state));
+          if(!item){row.append(btn('Thiết lập kỹ năng',()=>{pushUndo();C.skillTree ||= [];C.skillTree.push({state,name:state,requiredLevel:1,maxRank:1,initialRank:0,damagePerRank:0,prerequisite:''});after();draw();}));container.append(row);continue;}
+          const field=(label,key,type,min,max)=>{const input=el('input',{type,class:'num',value:item[key]??'',min,max,style:'width:100px'});input.onchange=()=>{pushUndo();item[key]=type==='number'?Math.max(min,Math.min(max,+input.value||0)):input.value.slice(0,48);after();};return el('label',{class:'row'},label,input);};
+          row.append(field('Tên chiêu','name','text'),field('Cấp nhân vật cần','requiredLevel','number',1,99),field('Cấp kỹ năng tối đa','maxRank','number',1,20),field('Cấp kỹ năng ban đầu','initialRank','number',0,20),field('Sát thương cộng mỗi cấp','damagePerRank','number',0,999),
+            el('label',{class:'row'},'Chiêu cần học trước',(()=>{const select=el('select',{class:'num'},el('option',{value:''},'Không'),...states.filter(x=>x!==state).map(x=>el('option',{value:x},x)));select.value=item.prerequisite||'';select.onchange=()=>{pushUndo();item.prerequisite=select.value;after();};return select;})()),
+            el('div',{class:'lbl'},'Biểu tượng kỹ năng'),picker(()=>item.icon,t=>{pushUndo();item.icon=t;}),btn('Bỏ thiết lập chiêu',()=>{pushUndo();C.skillTree=C.skillTree.filter(x=>x!==item);after();draw();}));container.append(row);}
+        return container;};
       if(tab==='obj'&&e?.wallLine){
         body.append(el('strong',{},e.name),el('div',{class:'row'},thicknessInput(wallThickness(e),v=>changeWallThickness(e,v)),heightInput(e.wallLine.height??1.25,v=>changeWallHeight(e,v))),
           btn('Xóa đoạn tường',()=>removeStructure(e)));
@@ -2715,7 +2728,7 @@ export function init2D(root,A){
         physicalHeightField('Cao khi đứng',C,'playerHeight',actorHeights(C).standing),
         physicalHeightField('Cao khi cúi',C,'crouchHeight',actorHeights(C).crouching,actorHeights(C).standing),
         fld('Máu người chơi',C,'hp','number',{min:1,max:99}),fld('Tốc độ đi (ô/s)',C,'spd','number',{min:1,max:10,step:.1}),fld('Sát thương đòn đánh',C,'dmg','number',{min:1,max:99}),fld('Tầm đánh (ô)',C,'rng','number',{min:.5,max:4,step:.05}),
-        el('div',{class:'lbl'},'Hình nhân vật chính:'),picker(()=>C.hero,t=>{C.hero=t;}),animPick(C,'heroAnim',M.cfg,after,'Hoạt ảnh nhân vật chính'),mountField(C)));
+        el('div',{class:'lbl'},'Hình nhân vật chính:'),picker(()=>C.hero,t=>{C.hero=t;}),animPick(C,'heroAnim',M.cfg,after,'Hoạt ảnh nhân vật chính'),mountField(C),skillTreeField(C)));
       }
     }
     else if(tab==='logic'){logicTab(body,M.cfg,M.ents,after,draw);}

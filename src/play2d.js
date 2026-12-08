@@ -14,6 +14,7 @@ import {rpgStatus,rpgNameplate} from './rpgPresentation.js';
 import {equipmentStats} from './equipment2d.js';
 import {partyMembers,companionTarget,eventLine} from './party2d.js';
 import {mountMetrics} from './mount2d.js';
+import {skillEntries,initialSkills,canTrain,trainedDamage} from './skillProgression2d.js';
 import {tileFoot,tileSpan} from './spriteFoot.js';
 import {mapCollision} from './mapCollision.js';
 import {outline2D,clipOutline,stoneBackdrop,drawFloorSlab,stoneWall,outlineWallImage,drawFloorCollision} from './outline2d.js';
@@ -124,6 +125,7 @@ export function play2D(o){
   }
   const AN=makeAnims(CF,sheets);
   const skillStates=AN.combatStates(CF.heroAnim),skillLabel=state=>state==='atk_combo'?'Liên chiêu':state==='atk'?'Đánh':/^atk\d+$/.test(state)?'Chiêu '+state.slice(3):state;
+  const skillTree=skillEntries(skillStates,CF.skillTree),skillFor=state=>skillTree.find(e=>e.state===state);
   const martialStoreKey='game-editor-martial-sets:'+String(M.id||M.name||'current');
   let martialSets=[];try{const parsed=JSON.parse(localStorage.getItem(martialStoreKey)||'[]');if(Array.isArray(parsed))martialSets=parsed.filter(s=>s&&s.name&&Array.isArray(s.states)&&s.states.every(x=>skillStates.includes(x)));}catch{}
   let activeMartialSetId=null,combatSequence=null;
@@ -147,7 +149,22 @@ export function play2D(o){
   const skillSelect=el('select',{title:'Chọn chiêu của nhân vật chính',style:'position:absolute;right:112px;bottom:calc(env(safe-area-inset-bottom) + 48px);max-width:min(240px,48vw);padding:8px;border:1px solid #ffffff88;border-radius:7px;background:#17232ddd;color:#fff;font:600 13px system-ui;z-index:4',onchange:e=>{interruptCombatSequence();activeMartialSetId=null;P.actionIndex=+e.currentTarget.value;atk.textContent=(P.actionIndex+1)+'. '+skillLabel(skillStates[P.actionIndex]);}});
   skillStates.forEach((state,index)=>skillSelect.append(el('option',{value:index},(index+1)+'. '+skillLabel(state))));
   if(skillStates.length)ov.append(skillSelect);else{atk.textContent='Không có chiêu';atk.style.opacity='.55';}
-  let updateRpgHud=()=>{};
+  let updateRpgHud=()=>{},skillPanel=null;
+  function openSkillTree(){
+    if(skillPanel){skillPanel.remove();skillPanel=null;return;}
+    const panel=el('section',{style:'position:absolute;left:50%;top:12%;transform:translateX(-50%);width:min(680px,92vw);max-height:75vh;overflow:auto;background:#171b1fec;color:#eee5d4;border:1px solid #a48a62;border-radius:9px;padding:14px;z-index:12;font:13px system-ui;box-shadow:0 8px 30px #000c'});
+    const redraw=()=>{panel.replaceChildren(el('h2',{style:'margin:0 0 8px;font-size:17px'},'Kỹ năng · cấp '+P.level+' · điểm còn '+P.skillPoints));
+      for(const entry of skillTree){const rank=P.skillRanks[entry.state]||0,reason=canTrain(entry,P.level,P.skillPoints,P.skillRanks);
+        const row=el('div',{style:'display:flex;align-items:center;gap:8px;border-top:1px solid #5f594d;padding:8px 0'});
+        const tile=entry.icon,sh=sheets[tile?.sid],icon=el('canvas',{width:34,height:34,style:'flex:none;background:#30343a;border:1px solid #716958'});
+        if(sh?.img&&Number.isInteger(tile?.idx)&&tile.idx>=0)icon.getContext('2d').drawImage(sh.img,(tile.idx%sh.cols)*(sh.tw+sh.margin),Math.floor(tile.idx/sh.cols)*(sh.tw+sh.margin),sh.tw,sh.tw,0,0,34,34);
+        row.append(icon,el('div',{style:'flex:1'},el('strong',{},entry.name),el('div',{style:'color:#c2b9aa'},'Cấp '+rank+'/'+entry.maxRank+' · cần cấp '+entry.requiredLevel+(entry.prerequisite?' · học '+(skillFor(entry.prerequisite)?.name||entry.prerequisite):'')+(entry.damagePerRank?' · +'+entry.damagePerRank+' sát thương/cấp':''))));
+        if(entry.authored)row.append(el('button',{type:'button',disabled:!!reason,title:reason||'Học kỹ năng',style:'padding:6px;background:#473b29;color:#fff;border:1px solid #a48a62;border-radius:4px',onclick:()=>{if(canTrain(entry,P.level,P.skillPoints,P.skillRanks))return;P.skillRanks[entry.state]=rank+1;P.skillPoints--;redraw();updateRpgHud();}},'Nâng +1'));
+        panel.append(row);}
+      panel.append(el('button',{type:'button',style:'margin-top:8px',onclick:()=>{panel.remove();skillPanel=null;}},'Đóng'));
+    };redraw();skillPanel=panel;ov.append(panel);
+  }
+
   const bossBar=el('div',{style:'position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 50px);transform:translateX(-50%);width:min(390px,56vw);padding:6px;background:#181618ec;border:1px solid #ad8264;border-radius:7px;color:#f5d7ba;font:600 12px system-ui;text-align:center;z-index:4'});bossBar.hidden=true;if(CF.presentation==='rpg')ov.append(bossBar);
   if(CF.presentation==='rpg'){
     skillSelect.hidden=true;
@@ -156,19 +173,20 @@ export function play2D(o){
     const bar=el('div',{style:'height:9px;margin-top:5px;background:#321c20;border:1px solid #a37863;border-radius:5px;overflow:hidden'});
     const fill=el('div',{style:'height:100%;background:linear-gradient(#d85c4d,#9e292d);width:100%'});bar.append(fill);status.append(label,bar);
     const strip=el('div',{style:'position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 8px);transform:translateX(-50%);display:flex;gap:3px;padding:5px;background:#171a1eea;border:1px solid #9b8967;border-radius:8px;z-index:4;max-width:calc(100vw - 110px);overflow-x:auto'});
-    const buttons=skillStates.slice(0,9).map((state,index)=>{const button=el('button',{type:'button',title:skillLabel(state),style:'min-width:42px;height:42px;border:1px solid #665f4b;border-radius:5px;background:#2b343b;color:#fff;cursor:pointer;font:600 12px system-ui',onclick:e=>{e.stopPropagation();interruptCombatSequence();activeMartialSetId=null;P.actionIndex=index;skillSelect.value=String(index);atk.textContent=(index+1)+'. '+skillLabel(state);}},el('span',{},String(index+1)),el('small',{style:'display:block;font-size:10px;max-width:72px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'},skillLabel(state)));strip.append(button);return button;});
+    const buttons=skillStates.slice(0,9).map((state,index)=>{const button=el('button',{type:'button',title:skillLabel(state),style:'min-width:42px;height:42px;border:1px solid #665f4b;border-radius:5px;background:#2b343b;color:#fff;cursor:pointer;font:600 12px system-ui',onclick:e=>{e.stopPropagation();interruptCombatSequence();activeMartialSetId=null;P.actionIndex=index;skillSelect.value=String(index);atk.textContent=(index+1)+'. '+skillLabel(state);}},el('span',{},String(index+1)),el('small',{style:'display:block;font-size:10px;max-width:72px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'},skillLabel(state)));const icon=skillTree[index]?.icon,sh=sheets[icon?.sid];if(sh?.img&&Number.isInteger(icon?.idx)&&icon.idx>=0){const canvas=el('canvas',{width:25,height:25,style:'display:block;margin:auto'});canvas.getContext('2d').drawImage(sh.img,(icon.idx%sh.cols)*(sh.tw+sh.margin),Math.floor(icon.idx/sh.cols)*(sh.tw+sh.margin),sh.tw,sh.tw,0,0,25,25);button.prepend(canvas);}strip.append(button);return button;});
     if(!buttons.length)strip.append(el('span',{style:'padding:8px;color:#c9c1b2'},'Chưa nhập hoạt ảnh kỹ năng'));
     const gearButton=el('button',{type:'button',style:'position:absolute;left:10px;top:calc(env(safe-area-inset-top) + 8px);z-index:5;background:#292e34;color:#f1dfba;border:1px solid #998660;border-radius:6px;padding:8px;cursor:pointer',onclick:e=>{e.stopPropagation();gearPanel.hidden=!gearPanel.hidden;}},'Trang bị');
-    const gearPanel=el('section',{hidden:true,style:'position:absolute;left:10px;top:calc(env(safe-area-inset-top) + 45px);width:min(320px,86vw);max-height:65vh;overflow:auto;background:#15191eef;color:#f2e8d4;border:1px solid #998660;border-radius:8px;padding:12px;z-index:6;font:13px system-ui;box-shadow:0 6px 24px #000b'},
+    const gearPanel=el('section',{hidden:true,style:'position:absolute;left:10px;top:calc(env(safe-area-inset-top) + 88px);width:min(320px,86vw);max-height:65vh;overflow:auto;background:#15191eef;color:#f2e8d4;border:1px solid #998660;border-radius:8px;padding:12px;z-index:6;font:13px system-ui;box-shadow:0 6px 24px #000b'},
       el('strong',{},'Thông tin nhân vật'),el('div',{style:'margin:8px 0'},'Máu tối đa: '+CF.hp+' · Sát thương: '+CF.dmg));
     for(const entry of equipped.equipped){const row=el('div',{style:'display:flex;align-items:center;gap:8px;min-height:42px;border-top:1px solid #615744;padding:4px 0'});
       const icon=el('canvas',{width:36,height:36,style:'background:#283138;border:1px solid #665b45;border-radius:4px;flex:none'});
       const tile=entry.item?.tile,sh=sheets[tile?.sid];if(sh?.img&&Number.isInteger(tile?.idx)&&tile.idx>=0){const g=icon.getContext('2d');g.drawImage(sh.img,(tile.idx%sh.cols)*(sh.tw+sh.margin),Math.floor(tile.idx/sh.cols)*(sh.tw+sh.margin),sh.tw,sh.tw,0,0,36,36);}
       row.append(icon,el('span',{},entry.label+' · '+(entry.item?entry.item.name:'Trống')+(entry.hp?' · +'+entry.hp+' máu':'')+(entry.damage?' · +'+entry.damage+' sát thương':'')));gearPanel.append(row);}
     gearPanel.append(el('button',{type:'button',style:'margin-top:8px',onclick:()=>{gearPanel.hidden=true;}},'Đóng'));
-    ov.append(status,strip,gearButton,gearPanel);
+    const skillButton=el('button',{type:'button',style:'position:absolute;left:10px;top:calc(env(safe-area-inset-top) + 48px);z-index:5;background:#292e34;color:#f1dfba;border:1px solid #998660;border-radius:6px;padding:8px;cursor:pointer',onclick:e=>{e.stopPropagation();openSkillTree();}},'Kỹ năng');
+    ov.append(status,strip,gearButton,gearPanel,skillButton);
 
-    updateRpgHud=()=>{const model=rpgStatus(P.hp,CF.hp,skillStates,P.actionIndex);fill.style.width=model.percent+'%';label.lastChild.textContent=model.hp+' / '+model.maxHp;buttons.forEach((button,i)=>{button.style.borderColor=model.slots[i].selected?'#e6c66c':'#665f4b';button.style.background=model.slots[i].selected?'#69502b':'#2b343b';});};
+    updateRpgHud=()=>{const model=rpgStatus(P.hp,CF.hp,skillStates,P.actionIndex);fill.style.width=model.percent+'%';label.lastChild.textContent=model.hp+' / '+model.maxHp;buttons.forEach((button,i)=>{const entry=skillTree[i],locked=entry.authored&&!(P.skillRanks[entry.state]>0);button.style.borderColor=locked?'#553c3c':model.slots[i].selected?'#e6c66c':'#665f4b';button.style.background=locked?'#3b3434':model.slots[i].selected?'#69502b':'#2b343b';button.title=entry.name+(locked?' · chưa học':' · cấp '+P.skillRanks[entry.state]);});};
   }
   const partyPanel=el('aside',{style:'position:absolute;right:10px;top:calc(env(safe-area-inset-top) + 380px);width:min(210px,37vw);max-height:148px;overflow:auto;background:#15191ee8;color:#e8e2cf;border:1px solid #807359;border-radius:6px;padding:6px;z-index:4;font:12px system-ui'});
   const logPanel=el('aside',{style:'position:absolute;left:10px;bottom:calc(env(safe-area-inset-bottom) + 105px);width:min(310px,42vw);max-height:120px;overflow:hidden;background:#10151bdc;color:#efebdc;border:1px solid #776b55;border-radius:6px;padding:6px;z-index:4;font:12px/1.4 system-ui;pointer-events:none'});
@@ -279,7 +297,7 @@ export function play2D(o){
     let best=null,bd=1e9;const st=EN.find(e=>e.t==='start');
     if(st)best=[st.x,st.y];else for(let i=0;i<W*H;i++){if(M.blk[i])continue;const x=i%W,y=Math.floor(i/W),d=(x-W/2)**2+(y-H/2)**2;if(d<bd){bd=d;best=[x,y];}}
     if(!best){best=[0,0];}
-    const sp=ENTRY;P={x:sp?sp.x:best[0]+.5,y:sp?sp.y:best[1]+.5,hp:CF.hp,mount:CF.mount,inv:0,face:1,atkT:0,hitT:0,actionIndex:0,crouching:false};score=0;
+    const sp=ENTRY;P={x:sp?sp.x:best[0]+.5,y:sp?sp.y:best[1]+.5,hp:CF.hp,mount:CF.mount,level:Math.max(1,Math.min(99,+CF.heroLevel||1)),skillPoints:Math.max(0,Math.min(999,CF.skillPoints==null?5:+CF.skillPoints||0)),skillRanks:initialSkills(skillTree),inv:0,face:1,atkT:0,hitT:0,actionIndex:0,crouching:false};score=0;
     if(!SIDE&&!heroMount&&!fitsAt(P.x,P.y,playerRadius,playerSize.standing))P.crouching=true;
     if(!free(P.x,P.y,playerRadius,false,false,postureHeight(P))){
       const safe=snapFree(P.x,P.y,playerRadius,1.5,false);
@@ -315,6 +333,8 @@ export function play2D(o){
     winMode=CF.win==='auto'?(hasGoal?(hasEn&&!legacy?'both':'goal'):'kill'):CF.win;
     if(['goal','both'].includes(winMode)&&!hasGoal)winMode='kill';
     const saved=o.restore;
+    if(saved?.skillRanks&&typeof saved.skillRanks==='object')for(const entry of skillTree){const rank=+saved.skillRanks[entry.state];if(Number.isFinite(rank))P.skillRanks[entry.state]=Math.max(0,Math.min(entry.maxRank,Math.floor(rank)));}
+    if(Number.isFinite(saved?.skillPoints))P.skillPoints=Math.max(0,Math.min(999,Math.floor(saved.skillPoints)));
     if(saved&&o.spawn){
       if(saved.logic)L.restore(saved.logic);
       for(const c of CH)c.open=Number((saved.chests||[]).includes(c.id)&&fitsAt(c.x,c.y,.25,c.openHeight));
@@ -327,7 +347,7 @@ export function play2D(o){
   function snapshot(){
     const hidden=k=>[...HID.values()].filter(e=>e.k===k).map(e=>e.obj);
     const enemies=[...E,...hidden('E')];
-    return {x:P.x,y:P.y,hp:P.hp,score,logic:L.snapshot(),
+    return {x:P.x,y:P.y,hp:P.hp,score,skillPoints:P.skillPoints,skillRanks:{...P.skillRanks},logic:L.snapshot(),
       chests:[...CH,...hidden('CH')].filter(c=>c.open).map(c=>c.id),
       defeated:EN.filter(e=>e.t==='enemy'&&!enemies.some(n=>n.id===e.id)).map(e=>e.id),
       enemyHp:Object.fromEntries(enemies.map(e=>[e.id,e.hp])),
@@ -441,11 +461,11 @@ export function play2D(o){
   window.__pl={goTo,toggleDoor,setDoor,DRS,get ZS(){return ZS;},findPath,runCheck,free,get P(){return P;},get PATH(){return PATH;},get W(){return W;},get H(){return H;},GL:()=>GL,toPlane};
   function end(win){over=1;combatSequence=null;if(o.onResult)o.onResult(win);msg.textContent='';msg.append(el('div',{},win?'🏆 Chiến thắng!':'💀 Thất bại'),el('div',{style:'padding:12px 22px;border-radius:20px;background:#e0b050;color:#2a1a08;font-size:18px',onclick:o.onRetry||start},'Chơi lại'));msg.style.display='flex';}
   function addImpact(x,y,value,color){impacts.push({x,y,value:String(value),color,life:.8});if(impacts.length>40)impacts.shift();}
-  function playSkill(state){const as=AN.get(CF.heroAnim),clip=as?.st?.[state];if(!clip)return false;const dur=AN.clipSec(as,state);P.pose={state,direction:AN.dirIdx(as,AN.dirsOf(clip),fx,fy,P.face),startedAt:t,loop:false};P.atkT=dur;P.atkN=(P.atkN||0)+1;const idx=skillStates.indexOf(state);if(idx>=0){P.actionIndex=(idx+1)%skillStates.length;if(skillSelect)skillSelect.value=String(idx);}atkCD=Math.max(.12,Math.min(.35,dur*.6));for(const e of E){const dx=e.x-P.x,dy=e.y-P.y,d=Math.hypot(dx,dy);if(d<CF.rng&&(d<.3||(dx*fx+dy*fy)/d>-.2)){const dealt=Math.min(Math.max(0,e.hp),CF.dmg);e.hp-=CF.dmg;if(dealt>0)addImpact(e.x,e.y,dealt,'#ffd56c');e.fl=.3;const k=d||1;move(e,dx/k*.6,dy/k*.6,.3);if(e.hp<=0&&Math.random()<.3)items.push({x:e.x,y:e.y});}}const deadEnemies=E.filter(e=>e.hp<=0);E=E.filter(e=>e.hp>0);for(const e of deadEnemies){L.fire('kill',e.id);logEvent('kill',e.name);}if(deadEnemies.length&&!E.length&&!hidEn())L.fire('allkill');checkWin();return true;}
+  function playSkill(state){const entry=skillFor(state);if(entry?.authored&&!(P.skillRanks[state]>0))return false;const as=AN.get(CF.heroAnim),clip=as?.st?.[state];if(!clip)return false;const dur=AN.clipSec(as,state);P.pose={state,direction:AN.dirIdx(as,AN.dirsOf(clip),fx,fy,P.face),startedAt:t,loop:false};P.atkT=dur;P.atkN=(P.atkN||0)+1;const idx=skillStates.indexOf(state);if(idx>=0){P.actionIndex=(idx+1)%skillStates.length;if(skillSelect)skillSelect.value=String(idx);}atkCD=Math.max(.12,Math.min(.35,dur*.6));for(const e of E){const dx=e.x-P.x,dy=e.y-P.y,d=Math.hypot(dx,dy);if(d<CF.rng&&(d<.3||(dx*fx+dy*fy)/d>-.2)){const damage=trainedDamage(CF.dmg,entry,P.skillRanks[state]);const dealt=Math.min(Math.max(0,e.hp),damage);e.hp-=damage;if(dealt>0)addImpact(e.x,e.y,dealt,'#ffd56c');e.fl=.3;const k=d||1;move(e,dx/k*.6,dy/k*.6,.3);if(e.hp<=0&&Math.random()<.3)items.push({x:e.x,y:e.y});}}const deadEnemies=E.filter(e=>e.hp<=0);E=E.filter(e=>e.hp>0);for(const e of deadEnemies){L.fire('kill',e.id);logEvent('kill',e.name);}if(deadEnemies.length&&!E.length&&!hidEn())L.fire('allkill');checkWin();return true;}
   function attack(index=null){if(over||atkCD>0||L.dlgOpen)return;for(const n of NP){if(Math.hypot(n.x-P.x,n.y-P.y)<1.3){interruptCombatSequence();atkCD=.3;if(!L.talk(n))said={n,t:4};logEvent('talk',n.name||'NPC',n.text||'');L.fire('talk',n.id);return;}}
     if(!skillStates.length){atkCD=.25;note('Nhân vật chính chưa có hoạt ảnh chiêu thức.');return;}
     if(index==null&&activeMartialSetId){const set=activeMartialSet();if(set?.states?.length){if(combatSequence)return;combatSequence={states:[...set.states],index:0};atk.textContent='Bộ: '+set.name;playSkill(combatSequence.states[combatSequence.index++]);return;}}
-    if(index!=null){interruptCombatSequence();activeMartialSetId=null;}const next=index==null?Math.max(0,P.actionIndex||0):Math.max(0,Math.min(skillStates.length-1,index));const state=skillStates[next];atk.textContent=(next+1)+'. '+skillLabel(state);playSkill(state);}
+    if(index!=null){interruptCombatSequence();activeMartialSetId=null;}const next=index==null?Math.max(0,P.actionIndex||0):Math.max(0,Math.min(skillStates.length-1,index));const state=skillStates[next];if(skillFor(state)?.authored&&!(P.skillRanks[state]>0)){note('Chưa học '+skillFor(state).name+' · mở bảng Kỹ năng');return;}atk.textContent=(next+1)+'. '+skillLabel(state);playSkill(state);}
   function checkWin(){if(over)return;if(winMode==='kill'&&!E.length&&!hidEn()&&(legacy||EN.some(e=>e.t==='enemy')))end(true);}
   function solidPush(o){for(const n of [...NP.filter(n=>!n.partyMember),...CH]){const dx=o.x-n.x,dy=o.y-n.y,d=Math.hypot(dx,dy),r=.6;if(d<r&&d>0){const nx=n.x+dx/d*r,ny=n.y+dy/d*r;if(traverse(o.x,o.y,nx,o.y,o===P?playerRadius:mountMetrics(o.mount)?.radius||.28,false,postureHeight(o)))o.x=nx;if(traverse(o.x,o.y,o.x,ny,o===P?playerRadius:mountMetrics(o.mount)?.radius||.28,false,postureHeight(o)))o.y=ny;}}}
   function upd(dt){
