@@ -45,6 +45,7 @@ async function openPlan(tab){
   await editor.ready;
   if(editor===(cur==='3d'?e3:e2)&&editor.map()&&!document.querySelector('.outline-overlay'))openOutlineEditor(editor,tab);
 }
+e2.openOutline=()=>openPlan('shapes');
 e2.openMaterials=()=>{
   if(cur!=='2d'||!e2.map()||document.querySelector('.outline-overlay,.scene-materials-dock'))return;
   openOutlineEditor(e2,'shapes',$('#pn2'));
