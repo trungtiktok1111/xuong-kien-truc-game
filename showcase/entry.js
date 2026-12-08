@@ -1,4 +1,5 @@
 import {play2D} from '../src/play2d.js';
+import {unzipSync} from 'fflate';
 
 const image=url=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Không nạp được '+url));img.src=url;});
 const tile=(sid,idx=0)=>1+((sid*4096+idx)*8);
@@ -13,6 +14,16 @@ async function main(){
     ctx.drawImage(original,(512-w)/2,512-h-4,w,h);
     const img=await image(canvas.toDataURL('image/png'));sheets.push({name,img,tw:512,margin:0,cols:1,rows:1});
   }
+  const archive=unzipSync(new Uint8Array(await (await fetch('../assets/kenney-dungeon-demo.zip')).arrayBuffer()));
+  const props={};
+  for(const name of ['stoneWall_E','stoneWall_W','stoneWallArchway_E','stoneWallCorner_E','stoneColumn_E','barrelsStacked_E','woodenCrates_E','stairs_E']){
+    const file=archive['Isometric/'+name+'.png'];if(!file)throw Error('Thiếu mảnh '+name);
+    const url=URL.createObjectURL(new Blob([file],{type:'image/png'}));
+    try{const source=await image(url),canvas=document.createElement('canvas');canvas.width=canvas.height=512;
+      canvas.getContext('2d').drawImage(source,128,0);const img=await image(canvas.toDataURL('image/png'));
+      props[name]=sheets.length;sheets.push({name,img,tw:512,margin:0,cols:1,rows:1});
+    }finally{URL.revokeObjectURL(url);}
+  }
   const W=24,H=24,layers=Array.from({length:4},()=>new Array(W*H).fill(0));
   // A stone square, grass verges and two roads share the same 2:1 tile grid.
   for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
@@ -22,8 +33,15 @@ async function main(){
     layers[0][y*W+x]=tile(4,idx);
   }
   const deco=(id,x,y,sid,sc,walk=false)=>({id,t:'deco',x,y,name:id,tile:{sid,idx:0},placedProp:true,sc,fx:2,fy:2,walk,flat:false});
+  const stone=(name,x,y,kind,sc=1.6)=>({...deco(name,x,y,props[kind],sc),fx:1,fy:1});
+  const walls=[];
+  for(let x=7;x<=17;x++)walls.push(stone('Tường Bắc '+x,x,5,x===12?'stoneWallArchway_E':'stoneWall_E'));
+  for(let y=6;y<=11;y++)walls.push(stone('Tường Tây '+y,6,y,'stoneWall_W'));
+  for(const [x,y] of [[7,6],[17,6],[7,11],[16,14]])walls.push(stone('Cột đá '+x+'-'+y,x,y,'stoneColumn_E',1.35));
+  walls.push(stone('Thùng hàng',16,9,'barrelsStacked_E',1.3),stone('Kiện hàng',17,10,'woodenCrates_E',1.3));
   const actor=(id,t,name,x,y,extra={})=>({id,t,name,x,y,tile:{sid:5,idx:0},visualScale:.78,...extra});
   const ents=[{id:'start',t:'start',x:11,y:10},deco('Đình Thanh Trúc',5,5,6,2.2),
+    ...walls,
     ...[[3,8],[5,11],[4,15],[7,18],[19,5],[21,9],[18,18],[20,16]].map(([x,y],i)=>deco('Trúc '+i,x,y,7,1.7)),
     actor('companion','npc','Đồng đội Thanh Lam',10,12,{partyMember:true,text:'Lên đường thôi.'}),
     actor('merchant','npc','Thương nhân',15,8,{text:'Cửa hàng chưa có hệ mua bán.'}),
