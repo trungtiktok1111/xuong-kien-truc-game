@@ -14,7 +14,7 @@ Tài liệu này áp dụng cho nhánh `main` hiện tại. README mô tả các
 | Phát hành web và Windows | `build.sh`, `.github/workflows/`, `desktop/main.cjs` | Web dựng từ mã thành `index.html` và sao chép dữ liệu. Windows cần kèm các thư mục tài nguyên tải theo đường dẫn lúc chạy. |
 
 Nút **Dự án game → Xuất HTML** và nút **🚀 Xuất → Game 2D** lấy cùng dữ liệu dự án, gồm danh sách màn, màn bắt đầu và định danh lưu tiến độ. Tên trong gói phát hành được dùng cho trang vào game; cảnh và liên kết màn không bị chuyển thành một bản đồ đơn lẻ.
-Thanh chính dẫn vào **Dự án game** để mở Ráp cảnh 2D, Đường bao/vật liệu, thư viện cảnh ZIP và sân thử trong trình sửa. Nút **Kiểm** khi ở 2D mở báo cáo toàn dự án gồm các màn và liên kết; báo cáo kiểm màn riêng vẫn dùng ở ngữ cảnh chỉnh màn. Mẫu Kenney là ví dụ kỹ thuật bên trong Dự án game.
+Thanh chính dẫn vào **Dự án game** để mở Ráp cảnh 2D, Thiết kế mặt bằng, thư viện cảnh ZIP và sân thử trong trình sửa. Vật liệu riêng vẫn chỉnh trong bảng dựng cảnh/mặt bằng. Nút **Kiểm** khi ở 2D mở báo cáo toàn dự án gồm các màn và liên kết; báo cáo kiểm màn riêng vẫn dùng ở ngữ cảnh chỉnh màn. Mẫu Kenney là ví dụ kỹ thuật bên trong Dự án game.
 Ảnh tùy chỉnh mang URL tạm `blob:` được chuyển thành dữ liệu nhúng khi xuất, để file game tiếp tục hiển thị ảnh sau khi chuyển sang máy khác. Nếu ảnh tạm đã mất, việc xuất phải báo lỗi thay vì tạo bản game thiếu ảnh.
 Tệp dự án `.xuong.json` dùng cùng phép chuyển ảnh khi lưu, tương thích với điều kiện nhập `data:image/` của trình mở dự án; không ghi URL `blob:` chỉ tồn tại trong phiên trình duyệt.
 
@@ -25,6 +25,19 @@ Tệp dự án `.xuong.json` dùng cùng phép chuyển ảnh khi lưu, tương 
 3. Mặt cao chỉ nối với mặt thấp bằng bậc, dốc hoặc cầu có đầu nối phù hợp. Điểm nhấp trên màn hình phải chọn đúng bề mặt và tầng.
 4. Camera theo chân nhân vật, mức phóng có thể khóa. Bản đồ nhỏ có mục tiêu tầm nhìn gấp 3 và bản đồ lớn gấp 6 khung game, giới hạn theo biên bản đồ.
 5. Không tự suy nhiệm vụ, điều kiện thắng hoặc rương tương tác từ một cảnh thử môi trường. Chỉ thêm luật chơi khi dự án game định nghĩa chúng.
+
+## Đích kiểm chứng cho cảnh nhập vai 2D góc chéo
+
+Các ảnh tham chiếu chỉ xác định kiểu cảnh và nhu cầu của công cụ; không suy ra engine, cỡ ô hoặc góc chiếu chính xác của game trong ảnh. Mỗi chức năng dưới đây phải dùng chung dữ liệu dự án khi sửa, chơi thử, lưu và xuất. Không tạo thêm một trình dựng riêng cho từng bộ ảnh.
+
+| Khả năng | Hợp đồng tích hợp và phép thử | Trạng thái bằng chứng |
+|---|---|---|
+| Nhập bộ nền, đường, mép, công trình và nhân vật | Gói khai báo phép chiếu, tỷ lệ, điểm chân, lớp, footprint, hướng và trạng thái; thiếu trường phải báo rõ. Lưu/mở lại và xuất giữ đúng các giá trị này. | Có bộ nhập và một số trường; gói PNG không manifest còn dùng ước lượng. Chưa nghiệm thu trọn chu trình. |
+| Dựng đường, tường và nhiều cảnh | Nối mép, độ rộng, tường/cổng và vị trí liên kết màn do người thiết kế kiểm soát; cùng một bản đồ cho editor và runtime. | Có công cụ tuyến và liên kết; chưa nghiệm thu cảnh đông với nhiều bộ ảnh. |
+| Va chạm và tầng cao | Vùng chặn theo chân, cửa động, cầu/bậc/dốc nối đúng cao độ; click-to-move phải theo đúng mặt đi được. Báo cáo kiểm tuyến dùng biên liên tục và bán kính nhân vật, không chỉ xét ô thô. | Có mã di chuyển và phép kiểm biên; đã có test khe đường bao mỏng. Chưa chứng minh tất cả cầu thang/cầu bằng chơi thử. |
+| Che khuất và đông nhân vật | Đặt người, ngựa, cây, mái, vật cao theo điểm chân và chiều cao; thay đổi thứ tự trước/sau khi di chuyển. | Có một số quy tắc mái/chiều cao; cưỡi ngựa và cảnh đông chưa nghiệm thu. |
+| Hiệu ứng, kỹ năng và giao diện | VFX bám điểm phát và thời gian; ô kỹ năng, trang bị, chat, nhóm và bản đồ nhỏ đọc cùng dữ liệu runtime. | Chưa có bằng chứng đạt đủ tổ hợp này; không coi ảnh giao diện mẫu là chức năng. |
+| Hiệu năng và phát hành | Cảnh đông nhân vật/hiệu ứng vẫn thao tác được; web và Windows mở cùng dự án, không mất ảnh tùy chỉnh. | Có build và kiểm hàm; cần đo khung hình và thử bản cài với cảnh thực tế. |
 
 ## Điều kiện nghiệm thu trước khi gọi là công cụ hoàn chỉnh
 
