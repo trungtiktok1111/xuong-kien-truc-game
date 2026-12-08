@@ -2692,6 +2692,10 @@ export function init2D(root,A){
       if(tab==='gameSettings'){
       const C=M.cfg;
       body.append(el('div',{style:'border:1px solid #34485a;border-radius:10px;padding:8px;margin:6px 0'},el('div',{class:'lbl'},'⚙ Thiết lập game'),
+        el('label',{class:'row'},'Giao diện khi chơi',(()=>{const select=el('select',{class:'num','aria-label':'Giao diện khi chơi'},
+          el('option',{value:'simple'},'Tối giản'),el('option',{value:'rpg'},'Nhập vai: trạng thái, kỹ năng, tên nhân vật'));
+          select.value=C.presentation==='rpg'?'rpg':'simple';select.onchange=()=>{pushUndo();C.presentation=select.value;after();};return select;})()),
+        fld('Tên nhân vật chính',C,'heroName'),
         physicalHeightField('Cao khi đứng',C,'playerHeight',actorHeights(C).standing),
         physicalHeightField('Cao khi cúi',C,'crouchHeight',actorHeights(C).crouching,actorHeights(C).standing),
         fld('Máu người chơi',C,'hp','number',{min:1,max:99}),fld('Tốc độ đi (ô/s)',C,'spd','number',{min:1,max:10,step:.1}),fld('Sát thương đòn đánh',C,'dmg','number',{min:1,max:99}),fld('Tầm đánh (ô)',C,'rng','number',{min:.5,max:4,step:.05}),
