@@ -16,15 +16,15 @@ async function main(){
   const W=24,H=24,layers=Array.from({length:4},()=>new Array(W*H).fill(0));
   for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)layers[0][y*W+x]=tile(4,((x+y)%11===0)?8:4);
   const deco=(id,x,y,sid,sc,walk=false)=>({id,t:'deco',x,y,name:id,tile:{sid,idx:0},placedProp:true,sc,fx:2,fy:2,walk,flat:false});
-  const ents=[{id:'start',t:'start',x:11,y:10},deco('Đình Thanh Trúc',6,5,6,5),
-    ...[[4,9],[7,13],[17,6],[19,12],[5,18],[15,19]].map(([x,y],i)=>deco('Trúc '+i,x,y,7,3.3)),
+  const ents=[{id:'start',t:'start',x:11,y:10},deco('Đình Thanh Trúc',6,5,6,1.5),
+    ...[[4,9],[7,13],[17,6],[19,12],[5,18],[15,19]].map(([x,y],i)=>deco('Trúc '+i,x,y,7,1.4)),
     {id:'companion',t:'npc',name:'Đồng đội Thanh Lam',x:10,y:12,tile:{sid:5,idx:0},partyMember:true,text:'Lên đường thôi.'},
     {id:'merchant',t:'npc',name:'Thương nhân',x:14,y:8,tile:{sid:5,idx:0},text:'Cửa hàng còn thiếu hệ giao dịch.'},
     {id:'boss',t:'enemy',name:'Thủ lĩnh trấn',boss:true,x:17,y:15,hp:24,dmg:1,spd:0,ai:'still',tile:{sid:5,idx:0}},
     {id:'enemy2',t:'enemy',name:'Kiếm khách',x:18,y:11,hp:8,dmg:1,spd:0,ai:'still',tile:{sid:5,idx:0}},
     {id:'chest',t:'chest',name:'Rương',x:8,y:15,gives:'coin',amt:3}];
-  const anim={id:'kiem-khach-tinh',name:'Kiếm khách (ảnh tĩnh)',st:{idle:{src:['Kiếm khách'],n:1,dirs:1,fps:1},atk:{src:['Kiếm khách'],n:1,dirs:1,fps:1},atk2:{src:['Kiếm khách'],n:1,dirs:1,fps:1}}};
-  const cfg={view:'iso',presentation:'rpg',heroName:'Kiếm khách',hero:{sid:5,idx:0},heroAnim:anim.id,anims:[anim],hp:120,dmg:3,spd:4,rng:1.6,win:'explore',cameraZoom:1.45,
+  const anim={id:'kiem-khach-tinh',name:'Kiếm khách (ảnh tĩnh)',visualScale:.02,st:{idle:{src:['Kiếm khách'],n:1,dirs:1,fps:1},atk:{src:['Kiếm khách'],n:1,dirs:1,fps:1},atk2:{src:['Kiếm khách'],n:1,dirs:1,fps:1}}};
+  const cfg={view:'iso',presentation:'rpg',heroName:'Kiếm khách',hero:{sid:5,idx:0},heroAnim:anim.id,anims:[anim],hp:120,dmg:3,spd:4,rng:1.6,win:'explore',cameraZoom:1.05,
     autoObjectCollision:false,heroLevel:30,skillPoints:3,skillTree:[{state:'atk',name:'Kiếm thức',requiredLevel:1,maxRank:3,initialRank:1,damagePerRank:2},{state:'atk2',name:'Kiếm khí',requiredLevel:20,maxRank:3,initialRank:1,damagePerRank:3,prerequisite:'atk'}],
     equipment:{weapon:{name:'Thanh kiếm',damage:2,icon:{sid:8,idx:0},tile:{sid:8,idx:0}},body:{name:'Đạo bào',hp:15}}};
   const M={name:'Sân Thanh Trúc · cảnh kiểm chứng',format:'thk-map-1',w:W,h:H,layers,blk:new Array(W*H).fill(0),ents,cfg};
