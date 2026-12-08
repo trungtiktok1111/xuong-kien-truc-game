@@ -23,7 +23,7 @@ async function main(){
     {id:'boss',t:'enemy',name:'Thủ lĩnh trấn',boss:true,x:17,y:15,hp:24,dmg:1,spd:0,ai:'still',tile:{sid:5,idx:0}},
     {id:'enemy2',t:'enemy',name:'Kiếm khách',x:18,y:11,hp:8,dmg:1,spd:0,ai:'still',tile:{sid:5,idx:0}},
     {id:'chest',t:'chest',name:'Rương',x:8,y:15,gives:'coin',amt:3}];
-  const anim={id:'kiem-khach-tinh',name:'Kiếm khách (ảnh tĩnh)',visualScale:.02,st:{idle:{src:['Kiếm khách'],n:1,dirs:1,fps:1},atk:{src:['Kiếm khách'],n:1,dirs:1,fps:1},atk2:{src:['Kiếm khách'],n:1,dirs:1,fps:1}}};
+  const anim={id:'kiem-khach-tinh',name:'Kiếm khách (ảnh tĩnh)',visualScale:.06,st:{idle:{src:['Kiếm khách'],n:1,dirs:1,fps:1},atk:{src:['Kiếm khách'],n:1,dirs:1,fps:1},atk2:{src:['Kiếm khách'],n:1,dirs:1,fps:1}}};
   const cfg={view:'iso',presentation:'rpg',heroName:'Kiếm khách',hero:{sid:5,idx:0},heroAnim:anim.id,anims:[anim],hp:120,dmg:3,spd:4,rng:1.6,win:'explore',cameraZoom:1.05,
     autoObjectCollision:false,heroLevel:30,skillPoints:3,skillTree:[{state:'atk',name:'Kiếm thức',requiredLevel:1,maxRank:3,initialRank:1,damagePerRank:2},{state:'atk2',name:'Kiếm khí',requiredLevel:20,maxRank:3,initialRank:1,damagePerRank:3,prerequisite:'atk'}],
     equipment:{weapon:{name:'Thanh kiếm',damage:2,icon:{sid:8,idx:0},tile:{sid:8,idx:0}},body:{name:'Đạo bào',hp:15}}};
